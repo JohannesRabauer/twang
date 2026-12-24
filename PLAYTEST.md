@@ -1,4 +1,23 @@
-# Playtest, 24 December 2026
+# Third round: one style, and playing in time
+
+Checked in a real browser at 360x640, 390x844, 844x390, 768x1024, 1024x768 and 1440x900, in both languages, with full runs by a script at human speed. Bots checked the balance.
+
+| Found | Changed |
+| --- | --- |
+| Snapping at the right moment was worth about 5% against the clock, although music is the point. | **Steady beat:** ×2, then ×3 while you stay in time. A ring closing onto the band shows it, the drum gets fuller. In bot runs, playing in time now earns about 38% more. A miss costs nothing. |
+| All bands shared one best score. | Each band has its own. Old bests stay with the plain band. |
+| Later runs only got faster. | **Extras:** after each chorus one of two, nine in all. They change which bands are worth going for. |
+| 24 goals were soon done. | 36, with new ones for playing in time and for extras. The three open goals are always of different sorts. |
+| Dark board, plain pins, own look. | Cork board with a paper tape, ink outlines, pins with faces that watch the band, and the shared cards and buttons. |
+| German used "Tempo", "Beat", "Song", "Moment"; English named modes and players by colour. | One word per thing: Nadel, Band, Form, Lied, Strophe, Refrain, Takt. Players are 1 and 2, with a circle and a diamond. |
+
+Newcomer, first run: 85 seconds, the first chorus at 63 seconds, 8 of 15 bands in time by luck and hint. The bots' beginner lasts 95 seconds (88 before).
+
+Still weak: no person has judged fun or sound. Not tried on a real phone. Always snapping one triangle on the beat scores little, but one such bot run lasted 326 seconds.
+
+# Second round, 24 December 2026
+
+The mode names and the rule that numbers raise the next chorus are from before the third round.
 
 Played in a real browser in every mode, at 360x640, 390x844, 844x390 and 1440x900, in German and English, in the light and dark theme. A few bands were played by hand with real clicks. Full runs were played by a script that sends tap and key events to the page at human speed, as a newcomer (sees four corners, about 4 seconds per band) and as a record chaser (sees seven). Bots in Node checked the balance.
 

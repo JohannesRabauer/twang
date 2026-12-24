@@ -4,48 +4,65 @@
 <meta charset="utf-8">
 <title>Twang</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="description" content="Stretch a rubber band around pins, snap it, and turn every band into a beat.">
-<meta name="theme-color" content="#ffc21a" media="(prefers-color-scheme:light)">
-<meta name="theme-color" content="#2a0e33" media="(prefers-color-scheme:dark)">
+<meta name="description" content="Stretch a rubber band around the pins, snap it and turn it into music.">
+<meta name="theme-color" content="#f5c13d">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="series.css">
 <link rel="stylesheet" href="style.css">
 <script type="module" src="js/main.js"></script>
 </head>
-<body data-view="menu" data-mode="rush">
+<body class="gs" data-view="menu" data-mode="rush">
 <header>
-  <div class="row menu">
-    <h1><span class="hide">Twang</span>
-      <svg id="logo" viewBox="0 0 168 46" aria-hidden="true"></svg></h1>
-    <div class="tools"><button class="small" id="lang" lang="en"><b>EN</b><i>DE</i></button><button class="small snd"></button></div>
+  <div class="hud">
+    <div class="solo lead"><div class="gs-score" id="score">0</div><div class="meta"><span class="gs-label" id="mult"></span><span id="groove"></span></div></div>
+    <div class="both"><div class="player" id="c0"><b></b><span class="gs-score">0</span><i class="left" role="img"></i><u></u></div><div class="player" id="c1"><b></b><span class="gs-score">0</span><i class="left" role="img"></i><u></u></div></div>
+    <div class="tools"><button class="gs-btn icon" id="pause" type="button"></button><button class="gs-btn icon snd" type="button"></button></div>
   </div>
-  <p class="menu" id="tagline" data-t="tagline"></p>
-  <div class="row play solo"><div><div class="big" id="score">0</div><div id="mult"></div></div><div class="tools"><button class="small snd"></button><button class="small quit" data-t="menu"></button></div></div>
-  <div class="row play both"><div class="card" id="c0"><b></b><span class="pts">0</span><i class="left"></i><u></u></div><div class="card" id="c1"><b></b><span class="pts">0</span><i class="left"></i><u></u></div><button class="small quit" data-t="menu"></button></div>
-  <div id="rack" class="play solo" role="img"></div>
-  <div class="over" id="final"></div>
-  <p class="over" id="best"></p>
-  <p class="over" id="why"></p>
-  <ul id="goals"></ul>
+  <div id="rack" class="solo" role="img"></div>
   <div id="songs"><div class="song" id="s0" role="img"></div><div class="song" id="s1" role="img"></div></div>
 </header>
 <main id="wrap"><canvas id="c" tabindex="0" role="application"></canvas></main>
 <footer>
-  <div id="modes" class="menu">
-    <button id="m-rush" class="main"><b data-t="rush"></b><span data-t="rushText"></span><em id="b-rush"></em></button>
-    <button id="m-duel" class="blue"><b data-t="duel"></b><span data-t="duelText"></span><em id="b-duel"></em></button>
-    <button id="m-calm"><b data-t="calm"></b><span data-t="calmText"></span><em id="b-calm"></em></button>
-    <button id="m-daily"><b data-t="daily"></b><span data-t="dailyText"></span><em id="b-daily"></em></button>
-  </div>
-  <div id="kinds" class="menu" role="radiogroup"></div>
-  <p id="kindtext" class="menu"></p>
-  <button id="resume" class="menu" hidden data-t="resume"></button>
-  <p id="shelf" class="menu"></p>
-  <p id="keys" class="menu" data-t="keys"></p>
-  <p id="say" class="play" aria-live="polite"></p>
-  <div id="acts" class="play"><button id="clear" data-t="clear"></button><button id="snap" class="main"></button></div>
-  <button id="again" class="main over"></button>
-  <button id="hear" class="over"></button>
-  <div class="row over pair"><button class="quit" id="tomenu" data-t="menu"></button><button id="copy" data-t="copy"></button></div>
+  <div id="hintbox"><p id="say" class="gs-hint" aria-live="polite"></p></div>
+  <div id="acts"><button class="gs-btn" id="clear" data-t="clear" type="button"></button><button id="snap" class="gs-btn main" type="button"></button></div>
 </footer>
+<div id="sheet">
+  <section class="gs-card" id="menu" data-card>
+    <div class="top"><h1 class="gs-title"><svg id="mark" viewBox="0 0 48 48" aria-hidden="true"></svg>Twang</h1><p class="gs-tag" data-t="tagline"></p></div>
+    <div id="kinds" class="gs-row" role="radiogroup"></div>
+    <p class="gs-note" id="kindtext"></p>
+    <button class="gs-btn main" id="m-rush" data-t="play" type="button"></button>
+    <div class="gs-row"><button class="gs-btn" id="m-duel" data-t="two" type="button"></button><button class="gs-btn" id="m-daily" data-t="daily" type="button"></button></div>
+    <div class="gs-row"><button class="gs-btn" id="o-goals" data-t="goals" type="button"></button><button class="gs-btn" id="o-help" data-t="helpTitle" type="button"></button></div>
+    <button class="gs-btn" id="m-calm" data-t="calm" type="button"></button>
+    <p class="gs-note" id="records"></p>
+    <div class="gs-foot"><div class="gs-lang" id="lang" role="group"><button type="button" data-l="de" lang="de">DE</button><button type="button" data-l="en" lang="en">EN</button></div><button class="gs-btn icon snd" type="button"></button><button class="gs-btn" id="more" data-t="more" type="button"></button></div>
+  </section>
+  <section class="gs-card" id="goals" data-card>
+    <h2 class="gs-title" data-t="goals"></h2><p class="gs-note" id="goalcount"></p>
+    <ul class="gs-goals" id="goallist"></ul><p class="gs-note" id="nextup"></p>
+    <button class="gs-btn main back" data-t="back" type="button"></button>
+  </section>
+  <section class="gs-card" id="help" data-card>
+    <h2 class="gs-title" data-t="helpTitle"></h2><ol id="helplist"></ol><p class="gs-note" id="keys" data-t="keys"></p>
+    <button class="gs-btn main back" data-t="back" type="button"></button>
+  </section>
+  <section class="gs-card" id="paused" data-card>
+    <h2 class="gs-title" data-t="pause"></h2><p class="gs-tag" id="active"></p>
+    <button class="gs-btn main" id="resume" data-t="resume" type="button"></button>
+    <div class="gs-row"><button class="gs-btn again" data-t="again" type="button"></button><button class="gs-btn quit" data-t="menu" type="button"></button></div>
+  </section>
+  <section class="gs-card" id="offer" data-card>
+    <h2 class="gs-title" data-t="pickTitle"></h2><p class="gs-tag" data-t="pickText"></p><div id="picks"></div>
+  </section>
+  <section class="gs-card" id="over" data-card>
+    <div class="top"><p class="gs-tag" id="what"></p><div class="gs-result" id="final"></div><p class="gs-new" id="isnew" data-t="newBest"></p><p class="gs-note" id="best"></p>
+    <div id="near"><canvas id="mini" width="1" height="1" aria-hidden="true"></canvas><p id="why"></p></div></div>
+    <ul class="gs-goals" id="overgoals"></ul>
+    <button class="gs-btn main again" data-t="again" type="button"></button>
+    <button class="gs-btn" id="hear" type="button"></button>
+    <div class="gs-row"><button class="gs-btn quit" data-t="menu" type="button"></button><button class="gs-btn" id="copy" type="button"></button></div>
+  </section>
+</div>
 </body>
 </html>

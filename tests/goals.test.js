@@ -9,6 +9,7 @@ test('three goals are open at a time, and finished ones unlock bands', () => {
   assert.deepEqual(open([]).map(q => q.id), ids.slice(0, 3));
   assert.deepEqual(open(ids.slice(0, 1)).map(q => q.id), ids.slice(1, 4));
   assert.equal(open(ids).length, 0);
+  assert.equal(new Set(open(ids.slice(0, 4)).map(q => q.what)).size, 3, 'three different sorts');
   assert.deepEqual(unlocked([]), ['classic']);
   assert.deepEqual(unlocked(ids.slice(0, UNLOCK.pearl)), ['classic', 'soft', 'pearl']);
   assert.deepEqual(unlocked(['no such goal', 'x', 'y']), ['classic']);
@@ -31,7 +32,9 @@ test('goals last for many runs: a decent player needs more than ten, a beginner 
 test('saves from before the goals still load', async () => {
   const old = { best: { rush: 4200, calm: 0 }, day: { date: 1, score: 2 }, wins: [1, 2], shapes: { 5: 3 }, mute: true, lang: 'de' };
   globalThis.localStorage = { getItem: () => JSON.stringify(old), setItem() {} };
-  const { load } = await import('../public/js/store.js'), s = load();
+  const { load, bestOf, setBest } = await import('../public/js/store.js'), s = load();
   assert.equal(s.best.rush, 4200); assert.deepEqual(s.wins, [1, 2]); assert.equal(s.lang, 'de');
+  assert.equal(bestOf(s, 'rush'), 4200); assert.equal(bestOf(s, 'rush', 'soft'), 0);
+  setBest(s, 'rush', 'soft', 77); assert.equal(bestOf(s, 'rush', 'soft'), 77); assert.equal(s.best.rush, 4200, 'each band has its own record');
   assert.deepEqual(s.goals, []); assert.equal(s.kind, 'classic'); assert.equal(s.runs, 1);
 });

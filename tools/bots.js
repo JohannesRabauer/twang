@@ -1,5 +1,5 @@
 // Simple players of different skill, used to tune the game and to test its balance.
-import { newGame, step, snap, bestBand, check, moments, multNow, shapesOf, barTime, random, hull, PAY, cap9, DT, DAILY, BOOST, need, DUEL_TURNS, turnOf } from '../public/js/rules.js';
+import { newGame, step, snap, bestBand, check, moments, multNow, grooveNow, pick, perkPool, BEATS, shapesOf, barTime, random, hull, PAY, cap9, DT, DAILY, need, DUEL_TURNS, turnOf } from '../public/js/rules.js';
 
 // see: most corners it can spot. think: seconds per band. time: how it uses the beat. song: values missing shapes.
 export const BOTS = {
@@ -10,6 +10,7 @@ export const BOTS = {
   goodBeat: { see: 6, think: 2.8, time: 'soon' },
   goodSong: { see: 6, think: 2.8, time: 'soon', song: true },
   songDeaf: { see: 6, think: 2.8, time: 'none', song: true },
+  songBeat: { see: 6, think: 2.8, time: 'beat', song: true }, // steady beat only, no dots
   expert: { see: 8, think: 2, time: 'soon', song: true },
   // dull strategies that must not win
   triangles: { see: 3, think: 1.2, time: 'none' },
@@ -57,24 +58,27 @@ function choose(g, b, rng) {
 }
 // Seconds until the moment this bot wants.
 function wait(g, b) {
-  if (b.time === 'none' || g.chorus || g.kind === 'pearl') return 0;
-  const bar = barTime(g);
-  let best = 0, top = multNow(g);
+  if (b.time === 'none') return 0;
+  const bar = barTime(g), phase = g.phase, value = at => { g.phase = at; const v = multNow(g) * (1 + grooveNow(g)); g.phase = phase; return v; };
+  let best = 0, top = value(phase);
   if (b.time === 'one') return (1 - g.phase) * bar;
-  for (const m of moments(shapesOf(g.songs[g.turn]))) {
-    const d = ((m.at - g.phase + 1) % 1) * bar;
+  const dots = b.time === 'beat' ? [] : moments(shapesOf(g.songs[g.turn])).filter(m => m.n > 1).map(m => m.at);
+  for (const at of [...dots, ...Array.from({ length: BEATS }, (_, i) => i / BEATS)]) {
+    const d = ((at - g.phase + 1) % 1) * bar;
     const cost = g.mode === 'rush' ? 1 + d * (g.pins.length > 24 ? 1.2 : .35) : 1;
-    const v = m.n + (m.n > 1 && g.mode !== 'duel' && g.boost < BOOST ? 1 : 0); // a hit also raises the chorus
+    const v = value(at);
     if (v / cost > top) { top = v / cost; best = d; }
   }
   return best;
 }
-export function play(mode, seed, bots, limit = 500, first = 0, kind = 'classic') {
+export function play(mode, seed, bots, limit = 500, first = 0, kind = 'classic', goals = 0) {
   const g = newGame(mode, seed, first, kind), rng = { s: seed ^ 0x5bd1e995 };
   bots = Array.isArray(bots) ? bots : [bots, bots];
+  if (mode !== 'duel' && goals >= 0) g.pool = perkPool(goals);
   let left = bots[g.turn].think, held = -1, time = 0;
   while (!g.over && time < limit) {
     time += DT;
+    if (g.offer) pick(g, g.offer[Math.floor(random(rng) * 2)]);
     const turn = g.turn;
     if (step(g).some(e => 'timeout' in e) || g.over) { left = bots[g.turn].think; held = -1; g.sel = []; continue; }
     g.live = true;

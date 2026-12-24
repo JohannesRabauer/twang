@@ -43,7 +43,7 @@ button:disabled{opacity:.45;cursor:default}
 #rack i{height:8px;border-radius:5px;border:1.5px solid var(--ink);opacity:.35}
 #rack i.on{background:var(--ink);opacity:1}#rack i.soon{border-color:var(--band);border-width:2px;opacity:1}
 #rack.hot i.on{background:var(--band);border-color:var(--band)}
-#mult{font:900 17px/1 var(--display);color:var(--band);white-space:nowrap}
+#mult{margin-top:3px;font:900 17px/1 var(--display);color:var(--band);white-space:nowrap}
 #songs{display:grid;gap:4px}
 .song{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center;font-weight:700;font-size:12px;line-height:1.1;font-variant-numeric:tabular-nums;color:var(--band)}
 #s1{color:var(--band2)}
@@ -81,7 +81,7 @@ body[data-view=play] #goals{display:none}
 #kinds button{padding:4px 2px;border-radius:22px}
 #kinds [aria-checked=true]{background:var(--ink);color:var(--bg)}
 #kindtext{font-size:14px;min-height:1.35em}
-.chorus #mult{font-size:21px}
+.chorus #mult{font-size:20px;margin-top:0}
 .chorus .slot.on{background:color-mix(in srgb,var(--band) 16%,transparent)}
 #keys{display:none;font-size:13px}
 .fly{position:fixed;width:44px;height:44px;margin:-22px;pointer-events:none;z-index:2}

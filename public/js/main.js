@@ -425,6 +425,7 @@ function loop(now) {
       for (const e of step(g)) {
         if (e.land) { born[e.land.id] = now; audio.pluck(g.pins.length > 24 ? 196 : 131, 0, .05, .09, 1.4); if (g.stand > 0) { audio.pluck(65, 0, .3, .6); buzz(60); } }
         if (e.roll) { if (view === 'play') say(t('hRoll', e.roll), 2600); for (let i = 0; i < 16; i++) audio.hat(i * .1, .02 + i * .006, .05); buzz([10, 40, 10, 40, 10]); }
+        if (e.ended) e.ended.forEach((p, i) => { born[p.id] = now + i * 40; });
         if (e.ended && view === 'play') { say(t('hVerse', need(g)), 5000); [7, 5, 3].forEach((n, i) => audio.pluck(audio.pitch(n), i * .08, .13, .4)); }
         if ('timeout' in e) {
           if (e.timeout) after(e.timeout, before);

@@ -12,7 +12,7 @@ export const KINDS = ['classic', 'soft', 'pearl', 'beat']; // bands to play with
 export const EARLY = .12, LATE = .15;  // seconds around a moment that still count
 const GRID = 2520;                     // divisible by 3..9, so beats compare exactly
 export const HOLD = .4;                // seconds of rest per multiplier step after a band on a moment
-const QUEUE = 9, SPARSE = 10, ROLL_WARN = 1.6, ROLL_GAP = .28, THIN = 13;
+const QUEUE = 9, SPARSE = 10, EMPTY = 4, ROLL_WARN = 1.6, ROLL_GAP = .28, THIN = 13;
 
 export const cap9 = n => Math.min(9, n);
 const cross = (a, b, c) => (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
@@ -186,11 +186,13 @@ function endTurn(g) {
 // The chorus: every band counts as often as the song has shapes. In Rush it runs on the
 // clock, no pin falls, and a shower of pins fills the board first.
 function drop(g) {
-  const rush = g.mode === 'rush', max = (rush ? CHORUS_TIME : CHORUS_BANDS) - (g.kind === 'soft' ? (rush ? 3 : 1) : 0), got = [];
+  const rush = g.mode === 'rush', max = (rush ? CHORUS_TIME : CHORUS_BANDS) - (g.kind === 'soft' ? (rush ? 3 : 1) : 0);
+  let got = [];
   g.chorus = { left: max, max }; g.chorusSnaps = 0; g.choruses++;
-  if (rush) { g.hold = g.roll = 0; while (g.pins.length < FULL) { const p = spot(g); got.push(p); g.pins.push(p); } }
+  if (rush) { g.hold = g.roll = 0; got = shower(g, FULL); }
   return got;
 }
+function shower(g, n) { const got = []; while (g.pins.length < n) { const p = spot(g); got.push(p); g.pins.push(p); } return got; }
 function endChorus(g) { g.chorus = null; g.boost = 0; g.verse++; g.songs[0] = {}; g.fresh = true; g.timer = Math.max(g.timer, .6); }
 export function snap(g, forced = false) {
   const c = look(g);
@@ -249,11 +251,14 @@ export function step(g) {
   }
   if (g.chorus) {
     g.t += DT; g.chorus.left -= DT;
-    if (g.chorus.left <= 0) { endChorus(g); g.rollAt = Math.max(g.rollAt, g.t + 6); ev.push({ ended: true }); }
+    if (g.chorus.left <= 0) {
+      endChorus(g); g.rollAt = Math.max(g.rollAt, g.t + 6);
+      ev.push({ ended: shower(g, SPARSE) }); // a new verse never starts by waiting
+    }
     return ev;
   }
-  if (g.hold > 0) { g.hold -= DT; g.t += DT; return ev; } // the pace still rises
-  g.t += DT; g.timer -= g.pins.length < SPARSE ? 4 * DT : DT; // no waiting on an almost empty board
+  if (g.hold > 0 && g.pins.length > EMPTY) { g.hold -= DT; g.t += DT; return ev; } // the pace still rises
+  g.t += DT; g.timer -= DT * (g.pins.length <= EMPTY ? 9 : g.pins.length < SPARSE ? 4 : 1); // no waiting on an almost empty board
   // The drum roll: every so often a handful of pins is announced, then lands at once. The last is a joker.
   if (!g.roll && g.t >= g.rollAt) {
     g.roll = 4 + Math.min(3, g.rolls++); g.rollAt = g.t + 24; refill(g);

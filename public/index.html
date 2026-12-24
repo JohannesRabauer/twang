@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Twang</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="Stretch a rubber band around pins, snap it, and turn every band into a beat.">
+<meta name="theme-color" content="#ffc21a" media="(prefers-color-scheme:light)">
+<meta name="theme-color" content="#2a0e33" media="(prefers-color-scheme:dark)">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="js/main.js"></script>
+</head>
+<body data-view="menu" data-mode="rush">
+<header>
+  <div class="row menu">
+    <h1><span class="hide">Twang</span>
+      <svg id="logo" viewBox="0 0 168 46" aria-hidden="true"></svg></h1>
+    <div class="tools"><button class="small" id="lang" lang="en"><b>EN</b><i>DE</i></button><button class="small snd"></button></div>
+  </div>
+  <p class="menu" data-t="tagline"></p>
+  <div class="row play solo"><div class="big" id="score">0</div><div id="mult"></div><div class="tools"><button class="small snd"></button><button class="small quit" data-t="menu"></button></div></div>
+  <div class="row play both"><div class="card" id="c0"><b></b><span class="pts">0</span><i class="left"></i><u></u></div><div class="card" id="c1"><b></b><span class="pts">0</span><i class="left"></i><u></u></div><button class="small quit" data-t="menu"></button></div>
+  <div id="rack" class="play solo" role="img"></div>
+  <div class="over" id="final"></div>
+  <p class="over" id="best"></p>
+  <p class="over" id="why"></p>
+  <div id="songs"><div class="song" id="s0" role="img"></div><div class="song" id="s1" role="img"></div></div>
+</header>
+<main id="wrap"><canvas id="c" tabindex="0" role="application"></canvas></main>
+<footer>
+  <div id="modes" class="menu">
+    <button id="m-rush" class="main"><b data-t="rush"></b><span data-t="rushText"></span><em id="b-rush"></em></button>
+    <button id="m-duel" class="blue"><b data-t="duel"></b><span data-t="duelText"></span><em id="b-duel"></em></button>
+    <button id="m-calm"><b data-t="calm"></b><span data-t="calmText"></span><em id="b-calm"></em></button>
+    <button id="m-daily"><b data-t="daily"></b><span data-t="dailyText"></span><em id="b-daily"></em></button>
+  </div>
+  <button id="resume" class="menu" hidden data-t="resume"></button>
+  <p id="shelf" class="menu"></p>
+  <p id="keys" class="menu" data-t="keys"></p>
+  <p id="say" class="play" aria-live="polite"></p>
+  <div id="acts" class="play"><button id="clear" data-t="clear"></button><button id="snap" class="main"></button></div>
+  <button id="again" class="main over"></button>
+  <button id="hear" class="over"></button>
+  <div class="row over pair"><button class="quit" id="tomenu" data-t="menu"></button><button id="copy" data-t="copy"></button></div>
+</footer>
+</body>
+</html>

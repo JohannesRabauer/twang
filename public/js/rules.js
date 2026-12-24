@@ -1,0 +1,220 @@
+// The rules of Twang. No DOM in here, so everything can be run and tested in Node.
+
+export const W = 100, H = 100, R = 2.3, DT = 1 / 60;
+export const CAP = 30, DAILY = 20, DUEL_PINS = 14, DUEL_TURNS = 8, DUEL_CLOCK = 15;
+export const PAY = { 3: 10, 4: 40, 5: 120, 6: 400, 7: 1200, 8: 3600, 9: 9000 };
+export const SHAPES = [3, 4, 5, 6, 7, 8, 9];
+export const LIFE = 8;                 // a loop keeps playing for this many further snaps
+export const EARLY = .12, LATE = .15;  // seconds around a moment that still count
+const GRID = 2520;                     // divisible by 3..9, so beats compare exactly
+export const HOLD = .4;                // seconds of rest per multiplier step after a band on a moment
+const QUEUE = 9, SPARSE = 7;
+
+export const cap9 = n => Math.min(9, n);
+const cross = (a, b, c) => (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
+
+export function random(g) {
+  g.s = (g.s + 0x6D2B79F5) | 0;
+  let t = Math.imul(g.s ^ g.s >>> 15, 1 | g.s);
+  t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+  return ((t ^ t >>> 14) >>> 0) / 4294967296;
+}
+
+// ---- Bands ----
+export function hull(ps) {
+  if (ps.length < 3) return ps.slice();
+  const s = ps.slice().sort((a, b) => a.x - b.x || a.y - b.y);
+  const half = q => {
+    const h = [];
+    for (const p of q) {
+      while (h.length > 1 && cross(h[h.length - 2], h[h.length - 1], p) <= 0) h.pop();
+      h.push(p);
+    }
+    h.pop();
+    return h;
+  };
+  return half(s).concat(half(s.reverse()));
+}
+export const inside = (h, p) => h.length > 2 && h.every((a, i) => cross(a, h[(i + 1) % h.length], p) > 0);
+
+// A band is good when every chosen pin is a corner and no other pin is inside.
+export function check(pins, sel) {
+  const on = pins.filter(p => sel.includes(p.id)), h = hull(on), bad = [];
+  if (on.length > 2) {
+    for (const p of on) if (!h.includes(p)) bad.push(p.id);
+    for (const p of pins) if (!sel.includes(p.id) && inside(h, p)) bad.push(p.id);
+  }
+  return { h, bad, n: on.length, ok: on.length > 2 && !bad.length };
+}
+
+// Largest empty convex polygon: fans of empty triangles from each lowest pin.
+export function bestBand(pins) {
+  let best = [];
+  for (const p of pins) {
+    const q = pins.filter(a => a !== p && (a.y > p.y || a.y === p.y && a.x > p.x)).sort((a, b) => -cross(p, a, b)), n = q.length;
+    if (n + 1 <= best.length) continue;
+    const L = q.map(() => []);
+    for (let j = 1; j < n; j++) for (let i = 0; i < j; i++) {
+      let clear = true;
+      for (let k = i + 1; k < j && clear; k++) if (cross(q[i], q[j], q[k]) > 0) clear = false;
+      if (!clear) continue;
+      let len = 3, from = -1;
+      for (let k = 0; k < i; k++) if (L[k][i] && L[k][i].len + 1 > len && cross(q[k], q[i], q[j]) > 0) { len = L[k][i].len + 1; from = k; }
+      L[i][j] = { len, from };
+      if (len > best.length) {
+        best = [q[j]];
+        let a = i, b = j;
+        while (a >= 0) { best.push(q[a]); const f = L[a][b].from; b = a; a = f; }
+        best.push(p);
+      }
+    }
+  }
+  return best;
+}
+
+// ---- The song: one loop per shape. An n-corner band beats n times per bar. ----
+export const barTime = g => g.mode === 'rush' ? Math.max(1.8, 2.5 - .008 * g.t) : 2.5;
+export const shapesOf = song => SHAPES.filter(n => song[n]);
+
+// Every point of the bar where a shape beats, and which shapes beat there.
+export function moments(shapes) {
+  const at = new Map();
+  for (const n of shapes) for (let i = 0; i < n; i++) {
+    const k = i * GRID / n;
+    if (at.has(k)) at.get(k).push(n); else at.set(k, [n]);
+  }
+  return [...at].sort((a, b) => a[0] - b[0]).map(([k, s]) => ({ at: k / GRID, n: s.length, shapes: s }));
+}
+// How many of a player's shapes beat together right now (at least 1).
+export function multNow(g, who = g.turn) {
+  const bar = barTime(g);
+  let best = 1;
+  for (const m of moments(shapesOf(g.songs[who]))) {
+    let d = (g.phase - m.at) * bar;
+    if (d > bar / 2) d -= bar; else if (d < -bar / 2) d += bar;
+    if (d >= -EARLY && d <= LATE && m.n > best) best = m.n;
+  }
+  return best;
+}
+// The melody of a band: its corners in order, high corners sound high.
+export function melody(h) {
+  let top = 0;
+  h.forEach((p, i) => { if (p.y < h[top].y) top = i; });
+  return h.map((_, i) => Math.max(0, Math.min(4, Math.floor(5 * (1 - h[(top + i) % h.length].y / H)))));
+}
+// Adds a band to its player's song. Alone, old loops fade out. In a duel they stay,
+// but a band snapped on a together moment silences the same shape in the rival's song.
+export function addLoop(songs, e, duel) {
+  const song = songs[e.who], rival = songs[1 - e.who], fresh = !song[e.n];
+  if (!duel) for (const n of SHAPES) if (song[n] && --song[n].left <= 0) delete song[n];
+  song[e.n] = { left: LIFE, notes: e.notes };
+  const silenced = !!(duel && e.mult > 1 && rival[e.n]);
+  if (silenced) delete rival[e.n];
+  return { fresh, silenced };
+}
+
+// ---- Pins ----
+// New pins avoid other pins and avoid lying nearly in line with two others.
+function spot(g) {
+  const all = g.pins.concat(g.next);
+  let pick, top = -1;
+  for (let t = 0; t < 50; t++) {
+    const c = { x: 6 + random(g) * (W - 12), y: 6 + random(g) * (H - 12) };
+    let d = 99, alt = 99;
+    for (const a of all) d = Math.min(d, Math.hypot(a.x - c.x, a.y - c.y));
+    if (d < 8.5 && top >= 0) continue;
+    for (let i = 0; i < all.length; i++) for (let j = 0; j < i; j++) {
+      const a = all[i], b = all[j];
+      alt = Math.min(alt, Math.abs(cross(a, b, c)) / Math.max(Math.hypot(a.x - b.x, a.y - b.y), Math.hypot(a.x - c.x, a.y - c.y), Math.hypot(b.x - c.x, b.y - c.y)));
+    }
+    const v = d < 8.5 ? d / 1e3 : Math.min(alt, 1.5);
+    if (v > top) { top = v; pick = c; }
+  }
+  return { id: g.nid++, x: pick.x, y: pick.y, pearl: g.nid > 14 && random(g) < .09 };
+}
+export const arrivals = g => g.mode === 'daily' ? 5 : g.snaps < 5 ? 3 : g.snaps < 12 ? 4 : g.snaps < 22 ? 5 : g.snaps < 34 ? 6 : 7 + Math.floor((g.snaps - 34) / 14);
+export const interval = g => Math.max(.07, 1.3 * Math.pow(.5, g.t / 50));
+const standTime = g => Math.max(1, 9 - 1.6 * g.stands);
+function refill(g) {
+  const n = g.mode === 'rush' ? 3 : g.mode === 'duel' ? QUEUE : arrivals(g);
+  while (g.next.length < n) g.next.push(spot(g));
+}
+
+// ---- A game ----
+export function newGame(mode, seed, first = 0) {
+  const g = {
+    mode, s: seed | 0, nid: 1, pins: [], next: [], sel: [], songs: [{}, {}], phase: 0, bars: 0,
+    scores: [0, 0], turn: mode === 'duel' ? first : 0, first, turns: 0, clock: DUEL_CLOCK, live: false,
+    snaps: 0, perfect: 0, together: 0, log: [], t: 0, timer: 1.5, hold: 0, stand: 0, stands: 0, over: '',
+  };
+  for (let i = 0, n = mode === 'duel' ? DUEL_PINS : 12; i < n; i++) g.pins.push(spot(g));
+  refill(g);
+  return g;
+}
+export function toggle(g, id) {
+  if (g.over || !g.pins.some(p => p.id === id)) return false;
+  g.live = true; // the duel clock starts with the first touch
+  if (g.sel.includes(id)) g.sel = g.sel.filter(i => i !== id); else g.sel.push(id);
+  return true;
+}
+// A, B B, A A, B B ... A: two in a row cancels the edge of going first.
+export const turnOf = (g, k) => (g.first + (k + 1 >> 1)) % 2;
+function endTurn(g) {
+  g.sel = []; g.turns++; g.clock = DUEL_CLOCK;
+  if (g.turns >= 2 * DUEL_TURNS) g.over = 'done'; else g.turn = turnOf(g, g.turns);
+}
+export function snap(g, forced = false) {
+  const c = check(g.pins, g.sel);
+  if (g.over || !c.ok) return null;
+  const who = g.turn, duel = g.mode === 'duel', n = c.n, shape = cap9(n), most = bestBand(g.pins).length;
+  const mult = forced ? 1 : multNow(g), pearls = c.h.filter(p => p.pearl).length;
+  const pts = PAY[shape] * mult * 2 ** pearls, sel = g.sel;
+  const entry = { n: shape, who, notes: melody(c.h).slice(0, 9), pts, mult };
+  const { fresh, silenced } = addLoop(g.songs, entry, duel);
+  g.scores[who] += pts; g.snaps++; g.log.push(entry); g.live = true;
+  if (n >= most && n > 3) g.perfect++;
+  if (mult > 1) { g.together++; g.hold = HOLD * mult; } // in Rush the pins hold their breath
+  g.pins = g.pins.filter(p => !sel.includes(p.id));
+  g.sel = []; g.stand = 0;
+  let landed = [];
+  if (duel) {
+    landed = g.next.splice(0, n); g.pins.push(...landed); refill(g); endTurn(g);
+  } else if (g.mode !== 'rush') {
+    if (g.mode === 'daily' && g.snaps >= DAILY) g.over = 'done';
+    else {
+      landed = g.next; g.pins = g.pins.concat(landed); g.next = [];
+      if (g.pins.length > CAP) g.over = 'full'; else refill(g);
+    }
+  }
+  return { who, pts, n, shape, mult, most, perfect: n >= most && n > 3, pearls, pins: c.h, landed, fresh, silenced, forced };
+}
+
+// One fixed step of 1/60 s. Returns what happened, for sound and pictures.
+export function step(g) {
+  const ev = [];
+  if (g.over) return ev;
+  g.phase += DT / barTime(g);
+  if (g.phase >= 1) { g.phase -= 1; g.bars++; }
+  if (g.mode === 'duel' && g.live) {
+    g.clock -= DT;
+    if (g.clock <= 0) {
+      const who = g.turn, r = snap(g, true); // a finished band still counts, without the bonus
+      if (!r) endTurn(g);
+      ev.push({ timeout: r, who });
+    }
+  }
+  if (g.mode !== 'rush' || !g.snaps) return ev;
+  if (g.stand > 0) {
+    g.stand -= DT;
+    if (g.stand <= 0) { g.stand = 0; g.over = 'full'; }
+    return ev;
+  }
+  if (g.hold > 0) { g.hold -= DT; g.t += DT; return ev; } // the pace still rises
+  g.t += DT; g.timer -= g.pins.length < SPARSE ? 3 * DT : DT; // no waiting on an almost empty board
+  if (g.timer > 0) return ev;
+  g.timer += interval(g);
+  const p = g.next.shift();
+  g.pins.push(p); refill(g); ev.push({ land: p });
+  if (g.pins.length >= CAP) { g.stand = standTime(g); g.stands++; }
+  return ev;
+}

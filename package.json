@@ -1,0 +1,11 @@
+{
+  "name": "twang",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "test": "node --test",
+    "start": "node tools/serve.mjs",
+    "bots": "node tools/bots-report.mjs"
+  }
+}

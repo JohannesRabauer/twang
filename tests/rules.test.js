@@ -45,7 +45,7 @@ test('shapes beat together exactly where polyrhythms meet', () => {
 
 test('the multiplier counts only inside the window around a moment', () => {
   const g = T.newGame('calm', 1), bar = T.barTime(g);
-  g.songs[0] = { 3: { left: 6, notes: [0] }, 4: { left: 6, notes: [0] } };
+  g.songs[0] = { 3: { notes: [0] }, 4: { notes: [0] } };
   const at = sec => { g.phase = (sec / bar + 1) % 1; return T.multNow(g); };
   assert.equal(at(0), 2);
   assert.equal(at(T.LATE - .01), 2);
@@ -57,7 +57,7 @@ test('the multiplier counts only inside the window around a moment', () => {
 test('snapping on a moment multiplies, off it does not, and a new loop does not count itself', () => {
   const run = phase => {
     const g = T.newGame('calm', 3);
-    g.songs[0] = { 5: { left: 6, notes: [0] }, 6: { left: 6, notes: [0] } };
+    g.songs[0] = { 5: { notes: [0] }, 6: { notes: [0] } };
     g.phase = phase; assert.equal(select(g, 3), 3);
     return T.snap(g);
   };
@@ -68,17 +68,63 @@ test('snapping on a moment multiplies, off it does not, and a new loop does not 
   assert.ok(g.songs[0][4]);
 });
 
-test('alone, a loop fades out after LIFE snaps of other shapes', () => {
-  const songs = [{}, {}], e = n => ({ n, who: 0, notes: [0], mult: 1 });
-  T.addLoop(songs, e(3));
-  for (let i = 1; i < T.LIFE; i++) T.addLoop(songs, e(4));
-  assert.ok(songs[0][3]);
-  T.addLoop(songs, e(4));
-  assert.ok(!songs[0][3] && songs[0][4]);
+test('enough different shapes start the chorus, which multiplies every band and ends the verse', () => {
+  const g = T.newGame('calm', 3);
+  g.phase = .45;
+  let r;
+  for (const n of [3, 4, 5]) { assert.equal(select(g, n), n); r = T.snap(g); }
+  assert.ok(r.began); assert.equal(g.chorus.left, T.CHORUS_BANDS);
+  assert.equal(T.multNow(g), 3, 'the same at any time of the bar');
+  for (let i = 0; i < T.CHORUS_BANDS; i++) { assert.equal(select(g, 3), 3); r = T.snap(g); assert.equal(r.mult, 3); assert.equal(r.chorus, i + 1); }
+  assert.ok(r.ended); assert.equal(g.chorus, null); assert.deepEqual(g.songs[0], {}); assert.equal(T.need(g), 4);
+  select(g, 3); T.snap(g);
+  // the log alone is enough to play the song again
+  const again = [{}, {}]; g.log.forEach(e => T.addLoop(again, e));
+  assert.deepEqual(again, g.songs);
+});
+
+test('moments hit in a verse raise its chorus, up to a limit', () => {
+  const g = T.newGame('calm', 3); g.verse = 3;
+  g.songs[0] = { 3: { notes: [0] }, 6: { notes: [0] } };
+  for (let i = 0; i < 5; i++) { g.phase = 0; select(g, 3); assert.equal(T.snap(g).mult, 2); }
+  assert.equal(g.boost, T.BOOST);
+  g.songs[0][4] = g.songs[0][7] = { notes: [0] }; g.phase = .45; select(g, 5);
+  assert.ok(T.snap(g).began); assert.equal(T.multNow(g), 5 + T.BOOST + 3, 'and each earlier chorus counts too');
+});
+
+test('rush: the chorus fills the board, holds every pin back and runs out by the clock', () => {
+  const g = T.newGame('rush', 5);
+  g.songs[0] = { 6: { notes: [0] }, 7: { notes: [0] } }; g.phase = .45; select(g, 3);
+  assert.ok(T.snap(g).began); assert.equal(g.pins.length, T.FULL);
+  let n = 0; while (g.chorus) { n++; assert.ok(!T.step(g).some(e => e.land)); }
+  assert.ok(Math.abs(n - T.CHORUS_TIME * 60) <= 1);
+});
+
+test('rush: a drum roll warns, then lands its pins at once with a joker last', () => {
+  const g = T.newGame('rush', 5); select(g, 3); T.snap(g); g.pins.push(...T.newGame('calm', 77).pins.slice(0, 6).map(p => ({ ...p, id: p.id + 900 }))); g.t = g.rollAt;
+  let roll = 0, landed = [], wait = 0;
+  for (let i = 0; i < 400 && landed.length < 4; i++) for (const e of T.step(g)) { if (e.roll) { roll = e.roll; wait = i; } if (e.land && roll) { if (!landed.length) wait = i - wait; landed.push(e.land); } }
+  assert.equal(roll, 4); assert.ok(wait > 60, 'there is a warning'); assert.ok(landed[3].joker && !landed[0].joker);
+});
+
+test('a joker adds the smallest shape that is missing', () => {
+  const s = [{ 3: { notes: [0] } }, {}];
+  assert.equal(T.addLoop(s, { n: 5, who: 0, notes: [1], mult: 1, joker: true }).extra, 4);
+  assert.deepEqual(T.shapesOf(s[0]), [3, 4, 5]);
+});
+
+test('bands: soft may trap one pin, pearl ignores moments, beat counts one more', () => {
+  const p = pts([[10, 10], [50, 10], [50, 50], [10, 50], [30, 30], [20, 40]]);
+  assert.equal(T.check(p.slice(0, 5), [1, 2, 3, 4], 1).ok, true);
+  assert.equal(T.check(p, [1, 2, 3, 4], 1).ok, false);
+  const at = kind => { const g = T.newGame('calm', 3, 0, kind); g.songs[0] = { 3: { notes: [0] }, 6: { notes: [0] } }; return [T.multNow(g), T.need(g)]; };
+  assert.deepEqual(at('classic'), [2, 3]); assert.deepEqual(at('pearl'), [1, 3]); assert.deepEqual(at('beat'), [3, 4]);
+  const g = T.newGame('calm', 3, 0, 'soft'); g.pins = p.slice(0, 5); g.sel = [1, 2, 3, 4]; T.snap(g);
+  assert.ok(!g.pins.some(q => q.id === 5), 'the trapped pin goes too');
 });
 
 test('in a duel only a band on a moment silences the rival, and only the same shape', () => {
-  const make = mult => { const s = [{}, { 4: { left: 6, notes: [0] }, 5: { left: 6, notes: [0] } }]; return [s, T.addLoop(s, { n: 4, who: 0, notes: [0], mult }, true)]; };
+  const make = mult => { const s = [{}, { 4: { notes: [0] }, 5: { notes: [0] } }]; return [s, T.addLoop(s, { n: 4, who: 0, notes: [0], mult }, true)]; };
   let [s, r] = make(1); assert.ok(!r.silenced && s[1][4]);
   [s, r] = make(2); assert.ok(r.silenced && !s[1][4] && s[1][5] && s[0][4]);
 });
@@ -111,8 +157,8 @@ test('rush: the clock starts with the first snap, and a full board ends the run 
 
 test('rush: a band on a moment holds the pins back, a band off it does not', () => {
   const landed = phase => {
-    const g = T.newGame('rush', 5);
-    g.songs[0] = { 5: { left: 8, notes: [0] }, 6: { left: 8, notes: [0] } };
+    const g = T.newGame('rush', 5); g.verse = 1;
+    g.songs[0] = { 5: { notes: [0] }, 6: { notes: [0] } };
     g.phase = phase; select(g, 3); T.snap(g);
     let n = 0; while (!T.step(g).some(e => e.land)) n++;
     return n;

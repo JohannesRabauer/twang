@@ -18,13 +18,14 @@
       <svg id="logo" viewBox="0 0 168 46" aria-hidden="true"></svg></h1>
     <div class="tools"><button class="small" id="lang" lang="en"><b>EN</b><i>DE</i></button><button class="small snd"></button></div>
   </div>
-  <p class="menu" data-t="tagline"></p>
+  <p class="menu" id="tagline" data-t="tagline"></p>
   <div class="row play solo"><div class="big" id="score">0</div><div id="mult"></div><div class="tools"><button class="small snd"></button><button class="small quit" data-t="menu"></button></div></div>
   <div class="row play both"><div class="card" id="c0"><b></b><span class="pts">0</span><i class="left"></i><u></u></div><div class="card" id="c1"><b></b><span class="pts">0</span><i class="left"></i><u></u></div><button class="small quit" data-t="menu"></button></div>
   <div id="rack" class="play solo" role="img"></div>
   <div class="over" id="final"></div>
   <p class="over" id="best"></p>
   <p class="over" id="why"></p>
+  <ul id="goals"></ul>
   <div id="songs"><div class="song" id="s0" role="img"></div><div class="song" id="s1" role="img"></div></div>
 </header>
 <main id="wrap"><canvas id="c" tabindex="0" role="application"></canvas></main>
@@ -35,6 +36,8 @@
     <button id="m-calm"><b data-t="calm"></b><span data-t="calmText"></span><em id="b-calm"></em></button>
     <button id="m-daily"><b data-t="daily"></b><span data-t="dailyText"></span><em id="b-daily"></em></button>
   </div>
+  <div id="kinds" class="menu" role="radiogroup"></div>
+  <p id="kindtext" class="menu"></p>
   <button id="resume" class="menu" hidden data-t="resume"></button>
   <p id="shelf" class="menu"></p>
   <p id="keys" class="menu" data-t="keys"></p>

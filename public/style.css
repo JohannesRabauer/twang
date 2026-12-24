@@ -57,11 +57,11 @@ button:disabled{opacity:.45;cursor:default}
 .slot.on span{opacity:1}
 .slot::before{content:"";position:absolute;top:-1px;left:50%;width:3px;height:4px;margin-left:-1.5px;background:var(--ink);opacity:0;border-radius:2px}
 .slot.on::before{opacity:.7}
-.slot u{display:block;height:3px;border-radius:2px;margin:2px auto 0;background:currentColor;width:0}
+.slot.want svg polygon{stroke:var(--band);stroke-width:2.8;opacity:1}
 .slot.pick{border-color:var(--ink)}
 body[data-mode=duel] .slot{padding:1px}
 body[data-mode=duel] .slot svg{width:26px;height:26px}
-body[data-mode=duel] .slot u,body:not([data-mode=duel]) #s1{display:none}
+body:not([data-mode=duel]) #s1{display:none}
 body[data-mode=duel][data-view=play] .song:not(.now){opacity:.55}
 .card{flex:1;position:relative;overflow:hidden;border:2px solid var(--c);border-radius:12px;padding:4px 9px 8px;color:var(--c);display:grid;grid-template-columns:1fr auto;align-items:baseline;line-height:1.1;min-height:44px}
 #c0{--c:var(--band)}#c1{--c:var(--band2)}
@@ -73,6 +73,16 @@ body[data-mode=duel][data-view=play] .song:not(.now){opacity:.55}
 #acts{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px}
 #snap{font-variant-numeric:tabular-nums}
 #snap.hot{box-shadow:0 0 0 4px var(--ink)}
+#goals{list-style:none;margin:0;padding:0;display:grid;gap:3px;font-weight:600;line-height:1.25}
+#goals li{display:flex;gap:7px}#goals i{font-style:normal;color:var(--band);width:1em;flex:none}
+#goals em{font-style:normal;font-weight:500;opacity:.8}#goals .hit{color:var(--band);font-weight:800}
+body[data-view=play] #goals{display:none}
+#kinds{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+#kinds button{padding:4px 2px;border-radius:22px}
+#kinds [aria-checked=true]{background:var(--ink);color:var(--bg)}
+#kindtext{font-size:14px;min-height:1.35em}
+.chorus #mult{font-size:21px}
+.chorus .slot.on{background:color-mix(in srgb,var(--band) 16%,transparent)}
 #keys{display:none;font-size:13px}
 .fly{position:fixed;width:44px;height:44px;margin:-22px;pointer-events:none;z-index:2}
 .fly polygon{fill:currentColor}
@@ -81,7 +91,7 @@ body[data-mode=duel] .solo,body:not([data-mode=duel]) .both,body[data-view=menu]
 @media(max-aspect-ratio:1/1) and (min-height:760px){body{gap:16px;font-size:16px}header,footer{gap:12px}.slot svg{width:38px;height:38px}.song{font-size:13.5px}#rack i{height:10px}button{min-height:54px}.small{min-height:46px}}
 @media(hover:hover){#keys{display:block}}
 @media(max-width:380px){#tagline{font-size:14px}.small{padding:4px 8px}}
-@media(max-height:700px) and (max-aspect-ratio:1/1){#shelf,#keys{display:none}#modes button{padding:6px 10px}}
+@media(max-height:700px) and (max-aspect-ratio:1/1){#shelf,#keys{display:none}#goals,#why{font-size:13.5px}#goals{gap:1px}#modes button:has(em:not(:empty)) span{display:none}#modes button{padding:6px 10px}}
 @media(min-aspect-ratio:1.15){
 body{align-content:stretch;grid-template:minmax(0,1fr)/minmax(200px,1fr) minmax(0,min(52vw,calc(100vh - 20px))) minmax(190px,1fr);gap:20px}
 header,footer{align-content:center;max-width:340px;gap:12px}
@@ -92,8 +102,8 @@ header .row{flex-wrap:wrap}header .both .card{flex:1 1 40%}
 .slot svg{width:34px;height:34px}}
 @media(min-aspect-ratio:1.15) and (max-height:560px){
 body{gap:14px;font-size:14px}header,footer{gap:7px}
-#logo{width:130px}#shelf,#keys{display:none}#modes{gap:6px}#modes button{padding:5px 10px;min-height:44px}#modes em{display:none}
+#logo{width:130px}#shelf,#keys,#kindtext{display:none}#goals{font-size:13px;gap:2px}#kinds button{font-size:12px}#modes button:has(em:not(:empty)) span{display:none}#modes{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:6px}#modes button{padding:5px 10px;min-height:44px}
 #mult{font-size:15px}.slot svg{width:24px;height:24px}.song{font-size:10.5px;gap:2px}.song span{letter-spacing:-.4px}
 .big,#final{font-size:28px}#say{min-height:5.4em}}
-@media(min-aspect-ratio:1.15) and (min-height:561px){.song{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px 4px}#songs{gap:14px}}
+@media(min-aspect-ratio:1.15) and (min-height:561px){#kinds{grid-template-columns:repeat(2,minmax(0,1fr))}.song{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px 4px}#songs{gap:14px}}
 @media(min-aspect-ratio:1.15) and (min-height:800px){body{font-size:18px}#modes span,#modes em,#keys{font-size:15px}#modes b{font-size:22px}.song{font-size:14px}.slot svg{width:38px;height:38px}}

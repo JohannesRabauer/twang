@@ -44,12 +44,23 @@ function marimba(f, at, vol, len) {
     voice(a, o, o, t, vol * v, len * d);
   }
 }
+// A short hiss: the hat of the chorus and the drum roll.
+let hiss = null;
+export function hat(at = 0, vol = .06, len = .05) {
+  const a = audio(); if (!a) return;
+  if (!hiss) { hiss = a.createBuffer(1, a.sampleRate / 4, a.sampleRate); const d = hiss.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+  const o = a.createBufferSource(), f = a.createBiquadFilter();
+  o.buffer = hiss; f.type = 'highpass'; f.frequency.value = 6500; o.connect(f);
+  voice(a, o, f, a.currentTime + Math.max(0, at), vol, Math.min(.2, len));
+}
+const kick = (at, vol) => pluck(49, at, vol, .2, 2.6);
 const SCALE = [0, 3, 5, 7, 10], OCT = { 3: 0, 4: 0, 5: 1, 6: 1, 7: 2, 8: 2, 9: 3 };
 export const pitch = (i, oct = 1) => 110 * 2 ** (oct + Math.floor(i / 5) + SCALE[i % 5] / 12);
 export function play(who, f, at = 0, vol = .15, len = .35) { who ? marimba(f, at, vol, len) : pluck(f, at, vol, len); }
 
 // Schedules the beats of the running loops a little ahead, so frame drops do not make them stumble.
-export function song(songs, pos, bar, loud = 1) {
+// In the chorus a drum kit joins in.
+export function song(songs, pos, bar, loud = 1, chorus = false) {
   if (muted || !ac || ac.state !== 'running') { done = pos; return; }
   if (done < pos || done > pos + 1) done = pos;
   const to = pos + .13 / bar, hits = new Map();
@@ -66,5 +77,6 @@ export function song(songs, pos, bar, loud = 1) {
     }
   });
   for (const [k, n] of hits) if (n > 1) pluck(55, (k / 2520 - pos) * bar, Math.min(.24, .07 * n) * loud, .22, 1.7);
+  if (chorus) for (let i = Math.ceil(done * 8 - 1e-6); i / 8 < to - 1e-9; i++) { const at = (i / 8 - pos) * bar; if (i % 2) hat(at, .07 * loud); else kick(at, .22 * loud); }
   done = to;
 }

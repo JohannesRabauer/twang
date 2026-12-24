@@ -19,6 +19,6 @@ if (modes.length !== 1) {
   console.log(modes[0]);
   for (const [k, b] of Object.entries(BOTS)) {
     const r = series(modes[0], b, games);
-    console.log(k.padEnd(13), String(r.score).padStart(8), `${r.time.toFixed(0)}s (longest ${r.longest.toFixed(0)}s)`.padEnd(24), `${r.snaps} snaps`.padEnd(10), `${(r.together * 100).toFixed(0)}% together`);
+    console.log(k.padEnd(13), String(r.score).padStart(8), `${r.time.toFixed(0)}s (longest ${r.longest.toFixed(0)}s)`.padEnd(24), `${r.snaps} snaps`.padEnd(10), `${(r.together * 100).toFixed(0)}% together`.padEnd(14), `${r.choruses} choruses`);
   }
 }

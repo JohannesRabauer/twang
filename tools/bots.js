@@ -1,5 +1,5 @@
 // Simple players of different skill, used to tune the game and to test its balance.
-import { newGame, step, snap, bestBand, check, moments, multNow, shapesOf, barTime, random, hull, PAY, cap9, DT, DAILY, LIFE, DUEL_TURNS, turnOf } from '../public/js/rules.js';
+import { newGame, step, snap, bestBand, check, moments, multNow, shapesOf, barTime, random, hull, PAY, cap9, DT, DAILY, BOOST, need, DUEL_TURNS, turnOf } from '../public/js/rules.js';
 
 // see: most corners it can spot. think: seconds per band. time: how it uses the beat. song: values missing shapes.
 export const BOTS = {
@@ -32,16 +32,21 @@ function choose(g, b, rng) {
   const best = hull(bestBand(g.pins));
   const max = Math.min(b.see, best.length);
   let k = max;
-  if (b.song) {
-    const duel = g.mode === 'duel', own = shapesOf(g.songs[g.turn]), theirs = shapesOf(g.songs[1 - g.turn]);
+  const duel = g.mode === 'duel', own = shapesOf(g.songs[g.turn]);
+  if (b.song && !duel && !g.chorus && g.pins.length <= 24) {
+    // Any missing shape brings the chorus closer; the size of the band is weighed against that.
+    const more = need(g) - own.length, worth = 3 * PAY[cap9(max)] * need(g) / Math.max(1, more);
+    let top = -1;
+    for (let n = 3; n <= max; n++) { const s = cap9(n), v = PAY[s] * (own.length || 1) + (own.includes(s) ? 0 : worth); if (v > top) { top = v; k = n; } }
+  }
+  if (b.song && duel) {
+    const theirs = shapesOf(g.songs[1 - g.turn]);
     const left = who => { let c = 0; for (let k = g.turns; k < 2 * DUEL_TURNS; k++) c += turnOf(g, k) === who; return c; };
-    const rest = duel ? left(g.turn) : g.mode === 'daily' ? Math.min(LIFE, DAILY - g.snaps) : LIFE;
     let top = -1e9;
     for (let n = 3; n <= max; n++) {
       const s = cap9(n);
-      let v = PAY[s] * (own.length || 1) + plan(own.includes(s) ? own : [...own, s], rest - 1, cap9(max));
-      if (duel) v -= plan(own.length > 1 ? theirs.filter(x => x !== s) : theirs, left(1 - g.turn), cap9(max));
-      if (!duel && g.pins.length > 22) v = n;
+      let v = PAY[s] * (own.length || 1) + plan(own.includes(s) ? own : [...own, s], left(g.turn) - 1, cap9(max));
+      v -= plan(own.length > 1 ? theirs.filter(x => x !== s) : theirs, left(1 - g.turn), cap9(max));
       if (v > top) { top = v; k = n; }
     }
   }
@@ -52,19 +57,20 @@ function choose(g, b, rng) {
 }
 // Seconds until the moment this bot wants.
 function wait(g, b) {
-  if (b.time === 'none') return 0;
+  if (b.time === 'none' || g.chorus || g.kind === 'pearl') return 0;
   const bar = barTime(g);
   let best = 0, top = multNow(g);
   if (b.time === 'one') return (1 - g.phase) * bar;
   for (const m of moments(shapesOf(g.songs[g.turn]))) {
     const d = ((m.at - g.phase + 1) % 1) * bar;
     const cost = g.mode === 'rush' ? 1 + d * (g.pins.length > 24 ? 1.2 : .35) : 1;
-    if (m.n / cost > top) { top = m.n / cost; best = d; }
+    const v = m.n + (m.n > 1 && g.mode !== 'duel' && g.boost < BOOST ? 1 : 0); // a hit also raises the chorus
+    if (v / cost > top) { top = v / cost; best = d; }
   }
   return best;
 }
-export function play(mode, seed, bots, limit = 500, first = 0) {
-  const g = newGame(mode, seed, first), rng = { s: seed ^ 0x5bd1e995 };
+export function play(mode, seed, bots, limit = 500, first = 0, kind = 'classic') {
+  const g = newGame(mode, seed, first, kind), rng = { s: seed ^ 0x5bd1e995 };
   bots = Array.isArray(bots) ? bots : [bots, bots];
   let left = bots[g.turn].think, held = -1, time = 0;
   while (!g.over && time < limit) {
@@ -86,9 +92,9 @@ export function play(mode, seed, bots, limit = 500, first = 0) {
   return { g, time };
 }
 export const median = a => a.slice().sort((x, y) => x - y)[a.length >> 1];
-export function series(mode, bot, n = 30) {
-  const r = Array.from({ length: n }, (_, i) => play(mode, 1000 + i * 77, bot));
-  return { score: median(r.map(x => x.g.scores[0])), time: median(r.map(x => x.time)), snaps: median(r.map(x => x.g.snaps)), together: r.reduce((a, x) => a + x.g.together, 0) / r.reduce((a, x) => a + x.g.snaps, 0), longest: Math.max(...r.map(x => x.time)) };
+export function series(mode, bot, n = 30, kind = 'classic') {
+  const r = Array.from({ length: n }, (_, i) => play(mode, 1000 + i * 77, bot, 500, 0, kind));
+  return { score: median(r.map(x => x.g.scores[0])), time: median(r.map(x => x.time)), snaps: median(r.map(x => x.g.snaps)), choruses: median(r.map(x => x.g.choruses)), together: r.reduce((a, x) => a + x.g.together, 0) / r.reduce((a, x) => a + x.g.snaps, 0), longest: Math.max(...r.map(x => x.time)) };
 }
 export function duel(a, b, n = 60) {
   let wins = 0, firstWins = 0;

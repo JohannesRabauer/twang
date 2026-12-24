@@ -1,4 +1,5 @@
-import { DT, CAP, DAILY, DUEL_TURNS, PAY, SHAPES, LIFE, R, newGame, toggle, snap, step, check, inside, hull, bestBand, addLoop, shapesOf, multNow, barTime, cap9, moments, DUEL_CLOCK, turnOf } from './rules.js';
+import { DT, CAP, DAILY, DUEL_TURNS, PAY, SHAPES, R, KINDS, need, look, newGame, toggle, snap, step, check, inside, hull, bestBand, addLoop, shapesOf, multNow, barTime, cap9, moments, DUEL_CLOCK, turnOf } from './rules.js';
+import { open, progress, unlocked, UNLOCK, GOALS } from './goals.js';
 import { strings, pickLang } from './strings.js';
 import * as audio from './audio.js';
 import { draw, colours, calm, RIM, SIDE, col } from './draw.js';
@@ -17,7 +18,7 @@ const pi2 = Math.PI * 2;
 
 let G = null, demo = newGame('calm', 7), view = 'menu', first = 0;
 let missed = null, fx = [], born = {}, grab = {}, note = '', noteT = 0, key = 0, keyAt = { x: 50, y: 50 }, shown = [0, 0];
-let scale = 1, down = false, demoT = 0, plan = [], clock = 0, acc = 0, shake = 0, replay = null, lastPos = 0, taught = 0;
+let scale = 1, down = false, demoT = 0, plan = [], clock = 0, acc = 0, shake = 0, replay = null, lastPos = 0, taught = 0, aims = [], won = [], passed = false, shakeAt = 0;
 const cur = () => view === 'menu' ? demo : G;
 
 // ---- Building the page ----
@@ -25,9 +26,9 @@ const poly = (n, r = 13) => Array.from({ length: n }, (_, i) => `${(15 + r * Mat
 const slots = [0, 1].map(w => SHAPES.map(n => {
   const e = document.createElement('div');
   e.className = 'slot';
-  e.innerHTML = `<svg viewBox="0 0 30 30" aria-hidden="true"><polygon points="${poly(n)}"/><circle cx="15" cy="7" r="2.2"/></svg><span></span><u></u>`;
+  e.innerHTML = `<svg viewBox="0 0 30 30" aria-hidden="true"><polygon points="${poly(n)}"/><circle cx="15" cy="7" r="2.2"/></svg><span></span>`;
   $('s' + w).append(e);
-  return { n, e, svg: e.firstChild, pay: e.children[1], life: e.children[2], cls: 'slot' };
+  return { n, e, svg: e.firstChild, pay: e.children[1], cls: 'slot' };
 }));
 $('rack').innerHTML = '<i></i>'.repeat(CAP);
 const dots = [...$('rack').children];
@@ -63,7 +64,7 @@ matchMedia('(prefers-color-scheme:dark)').addEventListener('change', colours);
 
 // ---- Playing ----
 function add(g, id) {
-  const p = g.pins.find(q => q.id === id), h = check(g.pins, g.sel).h;
+  const p = g.pins.find(q => q.id === id), h = look(g).h;
   let x = p.x, y = p.y, bd = 1e9;
   h.forEach((a, i) => { const b = h[(i + 1) % h.length], mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2, d = Math.hypot(mx - p.x, my - p.y); if (d < bd) { bd = d; x = mx; y = my; } });
   toggle(g, id);
@@ -73,36 +74,40 @@ function pick(id) {
   if (G.sel.includes(id)) { toggle(G, id); audio.pluck(110, 0, .1, .12, .9); }
   else {
     add(G, id);
-    if (check(G.pins, G.sel).bad.length) audio.pluck(82, 0, .16, .16, .8); else audio.play(G.turn, audio.pitch(G.sel.length - 1), 0, .15, .3);
+    if (look(G).bad.length) audio.pluck(82, 0, .16, .16, .8); else audio.play(G.turn, audio.pitch(G.sel.length - 1), 0, .15, .3);
     buzz(6);
   }
   ui();
 }
 function boom(g, r, now, quiet) {
   const x = r.pins.reduce((a, p) => a + p.x, 0) / r.n, y = r.pins.reduce((a, p) => a + p.y, 0) / r.n;
-  fx.push({ t: now, d: 300, band: r.pins, x, y, who: r.who });
-  for (const p of r.pins) fx.push({ t: now + 20, d: 650, pin: p, vx: (p.x - x) * 1.1, vy: (p.y - y) * 1.1 - 34 });
-  for (const p of r.landed) born[p.id] = now + 60 + Math.random() * 160;
+  const hold = !quiet && !calm() && (r.mult > 1 || r.n > 4) ? 80 : 0;
+  fx.push({ t: now + hold, hold, d: 300, band: r.pins, x, y, who: r.who });
+  for (const p of r.pins) fx.push({ t: now + hold + 20, hold, d: 650, pin: p, vx: (p.x - x) * 1.1, vy: (p.y - y) * 1.1 - 34 });
+  r.landed.forEach((p, i) => { born[p.id] = now + (r.began ? 250 + i * 45 : 60 + hold + Math.random() * 160); });
   if (quiet) return;
   const tx = Math.min(72, Math.max(28, x)), ty = Math.min(82, Math.max(20, y));
   fx.push({ t: now, d: 1200, text: '+' + fmt(r.pts), x: tx, y: ty, s: Math.min(14, 5 + r.n * 1.3) });
   let row = ty + 10;
   if (r.mult > 1) { fx.push({ t: now, d: 1200, text: '×' + r.mult, x: tx, y: row, s: 9 }); row += 8; }
-  if (r.silenced) fx.push({ t: now, d: 1200, text: t('fxSilenced'), x: 50, y: Math.min(94, row), s: 5.5 });
+  if (r.began) fx.push({ t: now + 250, d: 1500, text: t('fxChorus'), x: 50, y: 50, s: 17 });
+  else if (r.silenced) fx.push({ t: now, d: 1200, text: t('fxSilenced'), x: 50, y: Math.min(94, row), s: 5.5 });
   else if (r.perfect) fx.push({ t: now, d: 1200, text: t('fxPerfect'), x: tx, y: Math.min(94, row), s: 5.5 });
-  shake = r.mult > 1 || r.n > 4 ? Math.min(3.5, Math.max(0, r.n - 4) * .7 + (r.mult - 1) * .5) : 0;
-  fly(r, x, y);
+  shakeAt = now + hold;
+  shake = r.began ? 3.5 : r.mult > 1 || r.n > 4 ? Math.min(3.5, Math.max(0, r.n - 4) * .7 + (r.mult - 1) * .5) : 0;
+  fly(r.shape, r.who, x, y);
+  if (r.extra) fly(r.extra, r.who, x, y, 200);
 }
 // The snapped band flies into its slot of the song.
-function fly(r, x, y) {
-  const slot = slots[r.who][r.shape - 3].svg;
+function fly(shape, who, x, y, late = 0) {
+  const slot = slots[who][shape - 3].svg;
   if (calm() || !slot.animate) return;
   const b = cv.getBoundingClientRect(), e = slot.getBoundingClientRect(), d = document.createElement('div');
-  d.className = 'fly'; d.style.color = r.who ? col.band2 : col.band;
-  d.innerHTML = `<svg viewBox="0 0 30 30"><polygon points="${poly(r.shape)}"/></svg>`;
+  d.className = 'fly'; d.style.color = who ? col.band2 : col.band;
+  d.innerHTML = `<svg viewBox="0 0 30 30"><polygon points="${poly(shape)}"/></svg>`;
   const x0 = b.left + (x + RIM) * scale, y0 = b.top + (y + RIM) * scale, x1 = e.left + e.width / 2, y1 = e.top + e.height / 2;
   body.append(d);
-  const a = d.animate([{ transform: `translate(${x0}px,${y0}px) scale(1.4)`, opacity: .3 }, { transform: `translate(${(x0 + x1) / 2}px,${(y0 + y1) / 2 - 20}px) scale(1.2) rotate(200deg)`, opacity: 1 }, { transform: `translate(${x1}px,${y1}px) scale(.6) rotate(360deg)`, opacity: .8 }], { duration: 480, delay: 120, easing: 'ease-in', fill: 'both' });
+  const a = d.animate([{ transform: `translate(${x0}px,${y0}px) scale(1.4)`, opacity: .3 }, { transform: `translate(${(x0 + x1) / 2}px,${(y0 + y1) / 2 - 20}px) scale(1.2) rotate(200deg)`, opacity: 1 }, { transform: `translate(${x1}px,${y1}px) scale(.6) rotate(360deg)`, opacity: .8 }], { duration: 480, delay: 120 + late, easing: 'ease-in', fill: 'both' });
   a.onfinish = a.oncancel = () => d.remove();
 }
 function after(r, before) {
@@ -115,15 +120,29 @@ function after(r, before) {
   audio.pluck(73, 0, .28, .3, 1.8);
   buzz(r.mult > 1 ? [15, 30, 25] : 15);
   if (G.mode !== 'duel') { S.shapes[r.shape] = (S.shapes[r.shape] || 0) + 1; save(); }
-  if (r.mult > 1) taught++;
+  if (r.mult > 1 && !r.chorus) taught++;
+  if (r.began) rise();
+  if (G.mode !== 'duel') { checkGoals(); if (!passed && S.best[G.mode] && G.scores[0] > S.best[G.mode]) { passed = true; fx.push({ t: now + 500, d: 1600, text: t('fxRecord'), x: 50, y: 16, s: 8 }); [4, 7, 9].forEach((n, i) => audio.pluck(audio.pitch(n, 2), .3 + i * .07, .12, .4)); } }
   if (G.mode === 'duel') {
     const p = t('p'), turn = G.turn === before ? t('hTurnAgain', p[G.turn]) : t('hTurn', p[G.turn]);
     say((r.silenced ? t('hSilenced', p[1 - r.who], r.shape) + ' ' : '') + turn, 3500);
-  } else if (r.fresh && G.snaps < 3) say(t('hLoop', r.shape), 5000);
-  else if (G.mode === 'rush' && r.mult > 1 && taught < 4) say(t('hHold', r.mult), 3500);
+  } else if (r.began) say(t('hChorus', multNow(G), G.mode === 'rush' ? 0 : G.chorus.left), 9000);
+  else if (r.ended) say(t('hVerse', need(G)), 5000);
+  else if (G.chorus) say(t('hChorus', multNow(G), G.mode === 'rush' ? 0 : G.chorus.left), 9000);
+  else if (r.joker && r.extra) say(t('hJoker', t('shape')[r.extra]), 3500);
+  else if (r.mult > 1 && taught < 4) say(t('hBoost', r.mult), 4000);
+  else if (G.verse < 2) say((G.snaps === 1 ? t('hLoop', r.shape) + ' ' : '') + t('hNeed', need(G) - shapesOf(G.songs[0]).length, t('shape')[lacks(G)]), 6000);
   else if (r.perfect) say(t('hPerfect'), 3000);
-  else if (r.most > r.n && !r.fresh) say(t('hBigger', r.most), 3500);
   if (G.over) finish(); else ui();
+}
+// The song swells into its chorus.
+function rise() { for (let i = 0; i < 8; i++) audio.pluck(audio.pitch(i, 1), i * .05, .13, .4); audio.hat(.4, .2, .2); buzz([20, 40, 60]); }
+function checkGoals() {
+  for (const q of aims) if (!won.includes(q.id) && progress(q, G) >= q.n) {
+    won.push(q.id); S.goals.push(q.id); save();
+    fx.push({ t: performance.now() + 250, d: 1900, text: '★ ' + t('goal')[q.what](q.n, fmt), x: 50, y: 90, s: 6 });
+    [5, 7, 9, 10].forEach((n, i) => audio.pluck(audio.pitch(n, 1), .2 + i * .09, .1, .5));
+  }
 }
 function say(s, ms) { note = s; noteT = performance.now() + ms; }
 function snapNow() {
@@ -132,7 +151,8 @@ function snapNow() {
   if (r) after(r, before); else audio.pluck(82, 0, .16, .16, .8);
 }
 function start(mode) {
-  G = newGame(mode, mode === 'daily' ? today() : seed(), mode === 'duel' ? first : 0);
+  G = newGame(mode, mode === 'daily' ? today() : seed(), mode === 'duel' ? first : 0, mode === 'rush' || mode === 'calm' ? S.kind : 'classic');
+  aims = mode === 'duel' ? [] : open(S.goals); won = []; passed = false;
   G.day = today();
   fx = []; missed = null; grab = {}; born = {}; shown = [0, 0]; note = ''; key = 0; keyAt = { x: 50, y: 50 }; replay = null; acc = 0; down = false; taught = 0;
   const now = performance.now();
@@ -145,7 +165,8 @@ let last = null; // what the result screen says, kept so a language switch can s
 function finish() {
   const b = bestBand(G.pins), solo = G.mode !== 'duel', score = G.scores[0];
   missed = G.over === 'done' && solo ? null : hull(b);
-  last = { n: b.length, old: 0 };
+  last = { n: b.length, old: 0, had: unlocked(S.goals.filter(i => !won.includes(i))).length };
+  if (solo) S.runs++;
   if (solo) {
     last.old = G.mode === 'daily' ? (S.day.date === G.day ? S.day.score : 0) : S.best[G.mode];
     if (score > last.old) { if (G.mode === 'daily') S.day = { date: G.day, score }; else S.best[G.mode] = score; }
@@ -155,8 +176,8 @@ function finish() {
   }
   save();
   if (G.over === 'done') [0, 2, 4, 6, 8].forEach((n, i) => audio.pluck(audio.pitch(n), i * .08, .15, .6)); else [196, 165, 131, 98].forEach((f, i) => audio.pluck(f, i * .12, .16, .5));
-  result(); setView('over');
-  setTimeout(() => { if (view === 'over') $('again').focus({ preventScroll: true }); }, 700);
+  setView('over'); result();
+  setTimeout(() => { if (view === 'over') $('again').focus({ preventScroll: true }); }, 350);
 }
 function result() {
   const solo = G.mode !== 'duel', [a, b] = G.scores, on = w => G.log.filter(e => e.who === w && e.mult > 1).length;
@@ -164,18 +185,37 @@ function result() {
     const best = G.log.reduce((m, e) => Math.max(m, e.mult), 1);
     text('final', fmt(a));
     text('best', a > last.old ? last.old ? t('newBest', fmt(last.old)) : t('firstBest') : t('offBest', fmt(last.old), fmt(last.old - a)));
-    const why = G.over === 'done' ? t('whyDaily', G.perfect, DAILY) : last.n > 2 ? t('whyFull', last.n) : t('whyFullNone');
-    text('why', why + ' ' + (G.together ? t('songStat', G.together, G.snaps, best) : t('songNone')));
+    const why = G.over === 'done' ? t('whyDaily', G.perfect, DAILY) : last.n > 2 ? t('whyFull', last.n, fmt(PAY[cap9(last.n)])) : t('whyFullNone');
+    const near = !G.chorus && need(G) - shapesOf(G.songs[0]).length === 1;
+    text('why', why + ' ' + (near ? t('whyNear') : G.choruses ? t('whyChorus', G.choruses, best) : G.together ? t('songStat', G.together, G.snaps, best) : t('songNone')));
   } else {
     text('final', a === b ? t('draw') : t('win', t('p')[a > b ? 0 : 1]));
     text('best', t('duelScore', fmt(a), fmt(b)));
     text('why', t('whyDuel', on(0), on(1)));
   }
+  goals();
   $('final').style.color = solo || a === b ? '' : `var(--band${b > a ? '2' : ''})`;
   text('again', t(solo ? 'again' : 'rematch'));
   text('copy', t('copy'));
   hearText();
 }
+// The three open goals, on the menu and under the result.
+function goals() {
+  const list = view === 'over' || won.length && G && G.over && view !== 'menu' ? aims : open(S.goals), fresh = view === 'menu' ? [] : unlocked(S.goals).slice(last ? last.had : 9);
+  $('goals').hidden = view === 'menu' ? !S.runs : !!G && G.mode === 'duel';
+  $('goals').innerHTML = list.map(q => {
+    const hit = S.goals.includes(q.id), p = view !== 'menu' && !hit && q.n > 1 && q.n <= 120 ? ` <em>${progress(q, G)}/${q.n}</em>` : '';
+    return `<li class="${hit ? 'hit' : ''}"><i aria-hidden="true">${hit ? '★' : '☆'}</i><span>${hit ? `<span class="hide">${t('goalHit')} </span>` : ''}${t('goal')[q.what](q.n, fmt)}${p}</span></li>`;
+  }).join('') + (fresh.length ? `<li class="hit"><i aria-hidden="true">+</i><span>${t('newBand', t('kind')[fresh[fresh.length - 1]])}</span></li>` : '') + (list.length ? '' : `<li>${t('goalsAll', GOALS.length)}</li>`);
+}
+function kinds() {
+  const have = unlocked(S.goals);
+  if (!have.includes(S.kind)) S.kind = 'classic';
+  $('kinds').hidden = $('kindtext').hidden = !S.runs;
+  $('kinds').innerHTML = KINDS.map(k => `<button class="small" role="radio" aria-checked="${k === S.kind}" ${have.includes(k) ? '' : 'disabled'} data-k="${k}">${have.includes(k) ? t('kind')[k] : `<span class="hide">${t('kind')[k]} </span>★ ${S.goals.length}/${UNLOCK[k]}`}</button>`).join('');
+  text('kindtext', t('kindText')[S.kind]);
+}
+$('kinds').onclick = e => { const b = e.target.closest('[data-k]'); if (!b || b.disabled) return; S.kind = b.dataset.k; save(); kinds(); audio.play(0, audio.pitch(KINDS.indexOf(S.kind) * 2)); $('kinds').querySelector(`[data-k=${S.kind}]`).focus(); };
 const hearText = () => { $('hear').textContent = replay ? t('stop') : t(G && G.mode === 'duel' ? 'hearDuel' : 'hear'); $('hear').hidden = !G || !G.log.length; };
 
 // ---- The song again: each snapped band joins, one per bar ----
@@ -199,24 +239,29 @@ function stepReplay(dt) {
 function setView(v) {
   view = v; body.dataset.view = v; body.dataset.mode = v === 'menu' ? 'rush' : G.mode;
   if (v !== 'over') replay = null;
+  if (v !== 'play') body.classList.remove('chorus');
   if (v === 'menu') { fx = []; missed = null; plan = []; demoT = 0; demo.sel = []; menu(); }
   sig = ''; ui(); size();
 }
 function menu() {
-  text('b-rush', S.best.rush ? t('best', fmt(S.best.rush)) : t('notPlayed'));
-  text('b-calm', S.best.calm ? t('best', fmt(S.best.calm)) : t('notPlayed'));
-  text('b-daily', S.day.date === today() ? t('todayBest', fmt(S.day.score)) : t('notToday'));
-  text('b-duel', S.wins[0] + S.wins[1] ? t('wins', S.wins[0], S.wins[1]) : t('notPlayed'));
+  goals(); kinds();
+  $('tagline').hidden = !!S.runs;
+  text('b-rush', S.best.rush ? t('best', fmt(S.best.rush)) : '');
+  text('b-calm', S.best.calm ? t('best', fmt(S.best.calm)) : '');
+  text('b-daily', S.day.date === today() ? t('todayBest', fmt(S.day.score)) : '');
+  text('b-duel', S.wins[0] + S.wins[1] ? t('wins', S.wins[0], S.wins[1]) : '');
+  $('shelf').hidden = !!S.runs && innerHeight < 800;
   $('resume').hidden = !(G && !G.over);
   const k = Object.keys(S.shapes).map(Number).filter(n => n > 4).sort();
   text('shelf', k.length ? t('shelf', k.map(n => t('shelfItem', fmt(S.shapes[n]), n)).join(', ')) : t('shelfEmpty'));
 }
 let sig = '';
+const lacks = g => SHAPES.find(n => !g.songs[0][n]) || 9; // the easiest shape the song is missing
 function hint(c) {
-  const g = G, own = shapesOf(g.songs[g.turn]), top = Math.max(0, ...moments(own).map(m => m.n)), noted = performance.now() < noteT && note;
+  const g = G, own = shapesOf(g.songs[g.turn]), top = g.kind === 'pearl' || g.chorus ? 0 : Math.max(0, ...moments(own).map(m => m.n)), noted = performance.now() < noteT && note;
   if (g.stand > 0) return t('hFull');
   if (c.bad.length) return t('hBad');
-  if (noted && !(c.ok && top > 1 && !taught)) return note;
+  if (noted) return note;
   if (g.mode === 'duel') {
     if (c.ok && !taught && top > 1) return t('hTogether', top);
     if (c.ok && g.snaps < 2) return t('hOk');
@@ -224,28 +269,31 @@ function hint(c) {
     if (g.snaps < 9) return t('hSteal');
     return t('hTurn', t('p')[g.turn]);
   }
-  if (top > 1 && !taught) return t('hTogether', top);
-  if (c.ok && g.snaps < 3) return t('hOk');
+  if (g.chorus) return t('hChorus', multNow(g), g.mode === 'rush' ? 0 : g.chorus.left);
+  if (c.ok && g.snaps < 2) return t('hOk');
   if (!g.snaps) return t('hStart');
+  // One thing at a time: the numbered dots are explained once the first chorus is over.
+  if (top > 1 && taught < 2 && (g.verse || g.snaps > 7)) return t('hTogether', g.kind === 'beat' ? top + 1 : top);
   if (g.snaps < 3) return t('hRings');
-  if (g.snaps < 9) { const miss = SHAPES.find(n => !own.includes(n)); if (miss && miss < 7) return t('hMissing', miss); }
-  if (g.mode === 'daily') return t('hSnap', g.snaps + 1, DAILY);
-  if (g.pins.some(p => p.pearl)) return t('hPearl');
-  return g.mode === 'calm' ? t('hNext', g.next.length) : '';
+  if (g.pins.some(p => p.joker) && g.log.filter(e => e.joker).length < 2) return t('hStar');
+  if (g.pins.some(p => p.pearl) && g.snaps < 20) return t('hPearl');
+  const more = need(g) - own.length;
+  return (g.mode === 'daily' ? t('hSnap', g.snaps + 1, DAILY) + ' ' : '') + (more < 3 || g.mode !== 'calm' ? t('hNeed', more, t('shape')[lacks(g)]) : t('hNext', g.next.length));
 }
 function ui() {
   if (view !== 'play' || !G) return;
-  const c = check(G.pins, G.sel), n = G.pins.length, duel = G.mode === 'duel', soon = G.mode === 'calm' || G.mode === 'daily' ? G.next.length : 0;
-  const mult = multNow(G), s = [n, soon, G.sel.join(), c.bad.length, G.snaps, G.turns, G.over].join('|');
+  const c = look(G), n = G.pins.length, duel = G.mode === 'duel', soon = G.mode === 'calm' || G.mode === 'daily' ? G.next.length : 0;
+  const mult = multNow(G), s = [n, soon, G.sel.join(), c.bad.length, G.snaps, G.turns, G.over, !!G.chorus, G.verse].join('|');
   if (s !== sig) {
     sig = s;
     body.dataset.turn = G.turn;
-    const free = soon && c.ok ? c.n : 0, now = n - free;
+    const free = soon && c.ok ? c.n + c.caught.length : 0, now = n - free;
     dots.forEach((d, i) => { d.className = i < now ? 'on' : i < now + soon ? 'soon' : ''; });
     $('rack').className = 'play solo' + (now + soon >= CAP - 3 ? ' hot' : '');
     $('rack').setAttribute('aria-label', t('rackLabel', n));
     $('snap').disabled = !c.ok; $('clear').disabled = !G.sel.length;
-    text('mult', t('songMult', Math.max(1, shapesOf(G.songs[0]).length)));
+    body.classList.toggle('chorus', !!G.chorus);
+    text('mult', G.chorus ? t('chorusNow', mult) : t('chorusAt', shapesOf(G.songs[0]).length, need(G)) + (G.boost ? ` +${G.boost}` : ''));
     if (duel) [0, 1].forEach(w => {
       let left = 0; for (let k = G.turns; k < 2 * DUEL_TURNS; k++) if (turnOf(G, k) === w) left++;
       text($('c' + w).children[2], t('turnsLeft', left));
@@ -253,23 +301,23 @@ function ui() {
     });
   }
   const pts = c.ok ? PAY[cap9(c.n)] * mult * 2 ** c.h.filter(p => p.pearl).length : 0;
-  text('snap', c.ok ? t('snapFor', fmt(pts)) + (mult > 1 ? ` (×${mult})` : '') : t('snap'));
+  const fresh = c.ok && !duel && !G.chorus && !G.songs[0][cap9(c.n)];
+  text('snap', c.ok ? t('snapFor', fmt(pts)) + (mult > 1 ? ` (×${mult})` : '') + (fresh ? t('snapNew') : '') : t('snap'));
   $('snap').classList.toggle('hot', c.ok && mult > 1);
   if (duel) [0, 1].forEach(w => { $('c' + w).children[3].style.transform = `scaleX(${w === G.turn ? Math.max(0, G.clock / DUEL_CLOCK) : 0})`; });
   text('say', hint(c));
 }
 // Spin the shapes of the song: a corner passes the top on every beat.
 function spin(songs, phase) {
-  const c = view === 'play' ? check(G.pins, G.sel) : null, quiet = calm();
+  const c = view === 'play' ? look(G) : null, quiet = calm(), want = c && G.mode !== 'duel' && !G.chorus && G.verse < 2 && G.snaps ? lacks(G) : 0;
   slots.forEach((row, w) => row.forEach(s => {
     const l = songs[w][s.n], pickd = c && c.ok && w === G.turn && cap9(c.n) === s.n;
-    const cls = 'slot' + (l ? ' on' : '') + (pickd ? ' pick' : '');
+    const cls = 'slot' + (l ? ' on' : '') + (pickd ? ' pick' : '') + (want === s.n ? ' want' : '');
     if (cls !== s.cls) { s.e.className = s.cls = cls; }
-    if (!l) { if (s.was) { s.svg.style.transform = ''; s.life.style.width = 0; s.was = 0; } return; }
+    if (!l) { if (s.was) { s.svg.style.transform = ''; s.was = 0; } return; }
     s.was = 1;
     const beat = phase * s.n % 1, pop = quiet ? 0 : Math.max(0, 1 - beat * 3) * .18;
     s.svg.style.transform = `rotate(${(phase * 360).toFixed(1)}deg) scale(${(1 + pop).toFixed(3)})`;
-    s.life.style.width = l.left / LIFE * 80 + '%';
   }));
   const names = w => `${t(G && G.mode === 'duel' ? 'songOf' : 'songLabel', t('p')[w])}: ${shapesOf(songs[w]).map(n => t('shape')[n]).join(', ') || '–'}`;
   [0, 1].forEach(w => { const v = names(w); if ($('s' + w).getAttribute('aria-label') !== v) $('s' + w).setAttribute('aria-label', v); });
@@ -280,7 +328,7 @@ const world = e => { const b = cv.getBoundingClientRect(); return { x: (e.client
 const nearest = p => G.pins.reduce((a, q) => { const d = Math.hypot(q.x - p.x, q.y - p.y); return d < a.d ? { d, q } : a; }, { d: 1e9 });
 cv.addEventListener('pointerdown', e => {
   if (view !== 'play' || e.button || !e.isPrimary) return;
-  const p = world(e), n = nearest(p), c = check(G.pins, G.sel);
+  const p = world(e), n = nearest(p), c = look(G);
   key = 0;
   if (c.ok && inside(c.h, p)) {
     const mx = c.h.reduce((a, q) => a + q.x, 0) / c.n, my = c.h.reduce((a, q) => a + q.y, 0) / c.n;
@@ -359,7 +407,7 @@ function demoStep(now) {
 }
 function loop(now) {
   const dt = clock ? Math.min(.1, (now - clock) / 1e3) : 0;
-  clock = now; shake = Math.max(0, shake - dt * 9);
+  clock = now; if (now > shakeAt) shake = Math.max(0, shake - dt * 9);
   if (view === 'menu') demoStep(now);
   const g = cur();
   if (view !== 'over') {
@@ -369,6 +417,8 @@ function loop(now) {
       const stand = Math.ceil(g.stand), tick = Math.ceil(g.clock), before = g.turn;
       for (const e of step(g)) {
         if (e.land) { born[e.land.id] = now; audio.pluck(g.pins.length > 24 ? 196 : 131, 0, .05, .09, 1.4); if (g.stand > 0) { audio.pluck(65, 0, .3, .6); buzz(60); } }
+        if (e.roll) { if (view === 'play') say(t('hRoll', e.roll), 2600); for (let i = 0; i < 16; i++) audio.hat(i * .1, .02 + i * .006, .05); buzz([10, 40, 10, 40, 10]); }
+        if (e.ended && view === 'play') { say(t('hVerse', need(g)), 5000); [7, 5, 3].forEach((n, i) => audio.pluck(audio.pitch(n), i * .08, .13, .4)); }
         if ('timeout' in e) {
           if (e.timeout) after(e.timeout, before);
           else audio.pluck(82, 0, .2, .4, .7);
@@ -376,6 +426,7 @@ function loop(now) {
         }
       }
       if (g.stand > 0 && Math.ceil(g.stand) < stand || view === 'play' && g.mode === 'duel' && g.live && g.clock < 4 && Math.ceil(g.clock) < tick) audio.pluck(262, 0, .12, .12);
+      if (view === 'play' && g.mode === 'rush' && g.snaps && Math.floor(g.t) > Math.floor(g.t - DT)) checkGoals();
       if (g.over && view === 'play') finish();
     }
   }
@@ -383,10 +434,10 @@ function loop(now) {
   let songs = g.songs, pos = g.bars + g.phase + acc / barTime(g), bar = barTime(g);
   if (view === 'over') {
     if (replay) stepReplay(dt);
-    if (replay) { songs = replay.songs; pos = replay.pos; bar = 1.9; audio.song(songs, pos, bar, 1.5); }
+    if (replay) { songs = replay.songs; pos = replay.pos; bar = 1.9; audio.song(songs, pos, bar, 1.5, !!replay.log[Math.min(replay.i, replay.log.length) - 1].chorus); }
     else { lastPos = (lastPos + dt / 2.5) % 1; pos = lastPos; } // the last song keeps turning, silently
   } else if (view === 'play') {
-    audio.song(songs, pos, bar);
+    audio.song(songs, pos, bar, 1, !!g.chorus);
     shown = shown.map((v, i) => { const d = G.scores[i] - v; return Math.abs(d) < 1 ? G.scores[i] : v + d * Math.min(1, dt * 12); });
     text('score', fmt(shown[0]));
     if (G.mode === 'duel') [0, 1].forEach(w => text($('c' + w).children[1], fmt(shown[w])));
@@ -394,7 +445,7 @@ function loop(now) {
   }
   if (view !== 'menu') spin(songs, pos % 1);
   const w = view === 'over' && G.mode === 'duel' && G.scores[1] > G.scores[0] ? 1 : g.turn;
-  draw(cx, { g, songs, phase: pos % 1, who: w, now, fx, born, grab, key: view === 'play' ? key : 0, missed: view === 'over' ? missed : null, shake, playing: view !== 'over' });
+  draw(cx, { g, songs, phase: pos % 1, who: w, now, fx, born, grab, key: view === 'play' ? key : 0, missed: view === 'over' && !replay ? missed : null, shake: now > shakeAt ? shake : 0, chorus: !!replay && !!replay.log[Math.min(replay.i, replay.log.length) - 1].chorus, playing: view !== 'over' });
   requestAnimationFrame(loop);
 }
 globalThis.twang = { get game() { return G; } }; // for checks in the browser console

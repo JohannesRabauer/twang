@@ -1,5 +1,5 @@
 // Paints the board: yellow felt inside a tailor's tape. The tape is one bar of music.
-import { W, R, check, hull, moments, shapesOf, interval, multNow } from './rules.js';
+import { W, R, look, hull, moments, shapesOf, interval, multNow } from './rules.js';
 
 export const RIM = 7, SIDE = W + 2 * RIM;
 const FONT = '900 %px "Arial Black",Roboto,system-ui,sans-serif';
@@ -55,12 +55,31 @@ function pin(cx, p, s = 1, a = 1) {
   const r = R * s;
   cx.globalAlpha = a;
   cx.fillStyle = col.shade; cx.beginPath(); cx.ellipse(p.x + .9 * s, p.y + 1.3 * s, r * 1.05, r * .95, .6, 0, 7); cx.fill();
-  cx.fillStyle = p.pearl ? col.pearl : col.pin; cx.beginPath(); cx.arc(p.x, p.y, r, 0, 7); cx.fill();
+  cx.fillStyle = p.joker ? col.band : p.pearl ? col.pearl : col.pin; cx.beginPath(); cx.arc(p.x, p.y, r, 0, 7); cx.fill();
+  if (p.joker) { cx.fillStyle = col.on; star(cx, p.x, p.y, r * .8); cx.globalAlpha = 1; return; }
   if (p.pearl) { cx.strokeStyle = col.band; cx.lineWidth = .7; cx.stroke(); cx.fillStyle = col.band; cx.beginPath(); cx.arc(p.x, p.y, r * .34, 0, 7); cx.fill(); }
   cx.fillStyle = 'rgba(255,255,255,.5)'; cx.beginPath(); cx.ellipse(p.x - r * .36, p.y - r * .42, r * .3, r * .2, -.7, 0, 7); cx.fill();
   cx.globalAlpha = 1;
 }
-function tape(cx, song, phase, who, mult) {
+function star(cx, x, y, r, turn = 0) {
+  cx.beginPath();
+  for (let i = 0; i < 10; i++) { const a = turn + i * Math.PI / 5, q = i % 2 ? r * .45 : r; cx.lineTo(x + q * Math.sin(a), y - q * Math.cos(a)); }
+  cx.closePath(); cx.fill();
+}
+// The whole song, large, behind the pins: the picture of the chorus.
+function chorus(cx, song, phase, who) {
+  const ns = shapesOf(song), quiet = calm();
+  cx.fillStyle = cx.strokeStyle = mine(who); cx.lineWidth = 1.2; cx.lineJoin = 'round';
+  cx.globalAlpha = .1; cx.beginPath(); cx.roundRect(0, 0, W, W, 5); cx.fill();
+  ns.forEach((n, i) => {
+    const pop = quiet ? 0 : Math.max(0, 1 - phase * n % 1 * 3), r = 46 - i * 36 / ns.length + pop * 1.6, a = quiet ? 0 : phase * Math.PI * 2 * (i % 2 ? -1 : 1);
+    cx.beginPath();
+    for (let k = 0; k < n; k++) cx.lineTo(50 + r * Math.sin(a + k / n * Math.PI * 2), 50 - r * Math.cos(a + k / n * Math.PI * 2));
+    cx.closePath(); cx.globalAlpha = .07; cx.fill(); cx.globalAlpha = .2 + pop * .2; cx.stroke();
+  });
+  cx.globalAlpha = 1;
+}
+function tape(cx, song, phase, who, mult, left) {
   cx.fillStyle = col.tape; cx.beginPath(); cx.roundRect(-RIM + .3, -RIM + .3, SIDE - .6, SIDE - .6, 10); cx.fill();
   const ms = moments(shapesOf(song)), c = mine(who);
   cx.strokeStyle = col.tapeink; cx.lineWidth = .5;
@@ -73,6 +92,11 @@ function tape(cx, song, phase, who, mult) {
     cx.stroke();
   }
   cx.globalAlpha = 1;
+  if (left != null) { // the chorus runs out along the tape
+    cx.strokeStyle = c; cx.lineWidth = 3.4; cx.lineCap = 'round'; cx.beginPath();
+    for (let i = 0; i <= 90 * left; i++) { const p = rimAt(i / 90); cx.lineTo(p.x, p.y); }
+    cx.stroke(); cx.lineCap = 'butt'; return;
+  }
   const run = rimAt(phase);
   // tail of the runner
   if (ms.length) {
@@ -100,10 +124,12 @@ export function draw(cx, s) {
   const { g, now, who } = s, quiet = calm();
   cx.clearRect(-RIM, -RIM, SIDE, SIDE);
   const mult = s.playing ? multNow(g) : 1;
-  tape(cx, s.songs[who], s.phase, who, mult);
+  const open = s.playing && g.chorus;
+  tape(cx, s.songs[who], s.phase, who, mult, open ? Math.max(0, g.chorus.left / g.chorus.max) : null);
   cx.save();
   if (s.shake > 0 && !quiet) cx.translate(Math.sin(now / 14) * s.shake, Math.cos(now / 11) * s.shake);
   cx.fillStyle = col.felt; cx.beginPath(); cx.roundRect(0, 0, W, W, 5); cx.fill();
+  if (open || s.chorus) chorus(cx, s.songs[who], s.phase, who);
   // The stitching thickens while a moment is open: the whole board says "now".
   cx.strokeStyle = mult > 1 ? mine(who) : col.stitch; cx.lineWidth = mult > 1 ? 1.1 : .5;
   cx.setLineDash([2.4, 1.6]); cx.beginPath(); cx.roundRect(2, 2, W - 4, W - 4, 3.6); cx.stroke(); cx.setLineDash([]);
@@ -112,13 +138,13 @@ export function draw(cx, s) {
     cx.globalAlpha = .22; cx.fillStyle = mine(who); cx.font = font(62); cx.textAlign = 'center'; cx.textBaseline = 'middle';
     cx.fillText(Math.ceil(count), 50, 53); cx.globalAlpha = 1;
   }
-  const c = check(g.pins, g.sel), colour = c.bad.length ? col.ink : mine(who);
+  const c = look(g), colour = c.bad.length ? col.ink : mine(who);
   if (!g.over) g.next.forEach((p, i) => {
     if (g.mode === 'duel' && i >= Math.max(3, c.n)) return; // as many land as the band takes
     const near = g.mode === 'rush' && i === 0 && g.snaps ? 1 - Math.min(1, g.timer / interval(g)) : 0;
     cx.globalAlpha = .45 + .4 * near; cx.strokeStyle = cx.fillStyle = p.pearl ? col.band : col.ink; cx.lineWidth = .45;
     cx.setLineDash([1, 1]); cx.beginPath(); cx.arc(p.x, p.y, R * (1.9 - .9 * near), 0, 7); cx.stroke(); cx.setLineDash([]);
-    cx.beginPath(); cx.arc(p.x, p.y, .5, 0, 7); cx.fill();
+    if (p.joker) { cx.fillStyle = col.band; star(cx, p.x, p.y, 1.7); } else { cx.beginPath(); cx.arc(p.x, p.y, .5, 0, 7); cx.fill(); }
   });
   cx.globalAlpha = 1;
   if (g.sel.length) {
@@ -135,7 +161,8 @@ export function draw(cx, s) {
     if (s.key === p.id) { cx.strokeStyle = col.ink; cx.lineWidth = .8; cx.strokeRect(p.x - 4.4, p.y - 4.4, 8.8, 8.8); }
   }
   for (const f of s.fx) {
-    const k = (now - f.t) / f.d;
+    let k = (now - f.t) / f.d;
+    if (f.hold && k < 0 && now >= f.t - f.hold) k = 0; // a big band freezes for a blink before it goes
     if (k < 0 || k > 1) continue;
     if (f.band && !quiet) {
       const z = Math.max(0, 1 - k * k * 1.02), w = Math.sin(k * 22) * (1 - k) * 1.6;

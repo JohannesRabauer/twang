@@ -5,7 +5,7 @@ import { W, R, BEATS, look, hull, moments, shapesOf, interval, multNow, onBeat }
 export const RIM = 7.5, SIDE = W + 2 * RIM;
 export const INK = '#2b1b33', PAPER = '#fff6e0', P1 = '#c8324f', P2 = '#1f6f96', YELLOW = '#ffd23f';
 const CORK = '#cf9560', DARK = '#bb8049', LIGHT = '#dcaa78', SHADE = '#2b1b3338', TAU = Math.PI * 2;
-const font = s => `900 ${s}px Rockwell,"Rockwell Nova","Roboto Slab","Noto Serif",Georgia,serif`;
+const font = s => `900 ${s}px Rockwell,"Rockwell Nova","Roboto Slab","Noto Serif",Cambria,Georgia,serif`;
 const still = matchMedia('(prefers-reduced-motion:reduce)');
 export const calm = () => still.matches;
 export const mine = who => who ? P2 : P1;

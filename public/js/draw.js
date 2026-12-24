@@ -94,7 +94,7 @@ function tape(cx, song, phase, who, mult, left) {
   cx.globalAlpha = 1;
   if (left != null) { // the chorus runs out along the tape
     cx.strokeStyle = c; cx.lineWidth = 3.4; cx.lineCap = 'round'; cx.beginPath();
-    for (let i = 0; i <= 90 * left; i++) { const p = rimAt(i / 90); cx.lineTo(p.x, p.y); }
+    for (let i = 0; i <= 300 * left; i++) { const p = rimAt(i / 300); cx.lineTo(p.x, p.y); }
     cx.stroke(); cx.lineCap = 'butt'; return;
   }
   const run = rimAt(phase);

@@ -1,4 +1,4 @@
-import { DT, CAP, DAILY, DUEL_TURNS, PAY, SHAPES, R, KINDS, need, look, newGame, toggle, snap, step, check, inside, hull, bestBand, addLoop, shapesOf, multNow, barTime, cap9, moments, DUEL_CLOCK, turnOf } from './rules.js';
+import { DT, CAP, DAILY, DUEL_TURNS, PAY, SHAPES, R, KINDS, need, look, finale, newGame, toggle, snap, step, check, inside, hull, bestBand, addLoop, shapesOf, multNow, barTime, cap9, moments, DUEL_CLOCK, turnOf } from './rules.js';
 import { open, progress, unlocked, UNLOCK, GOALS } from './goals.js';
 import { strings, pickLang } from './strings.js';
 import * as audio from './audio.js';
@@ -90,7 +90,7 @@ function boom(g, r, now, quiet) {
   fx.push({ t: now, d: 1200, text: '+' + fmt(r.pts), x: tx, y: ty, s: Math.min(14, 5 + r.n * 1.3) });
   let row = ty + 10;
   if (r.mult > 1) { fx.push({ t: now, d: 1200, text: '×' + r.mult, x: tx, y: row, s: 9 }); row += 8; }
-  if (r.began) fx.push({ t: now + 250, d: 1500, text: t('fxChorus'), x: 50, y: 50, s: 17 });
+  if (r.began) fx.push({ t: now + 250, d: 800, text: t('fxChorus'), x: 50, y: 50, s: 17 });
   else if (r.silenced) fx.push({ t: now, d: 1200, text: t('fxSilenced'), x: 50, y: Math.min(94, row), s: 5.5 });
   else if (r.perfect) fx.push({ t: now, d: 1200, text: t('fxPerfect'), x: tx, y: Math.min(94, row), s: 5.5 });
   shakeAt = now + hold;
@@ -126,6 +126,7 @@ function after(r, before) {
   if (G.mode === 'duel') {
     const p = t('p'), turn = G.turn === before ? t('hTurnAgain', p[G.turn]) : t('hTurn', p[G.turn]);
     say((r.silenced ? t('hSilenced', p[1 - r.who], r.shape) + ' ' : '') + turn, 3500);
+    startFinale();
   } else if (r.began) say(t('hChorus', multNow(G), G.mode === 'rush' ? 0 : G.chorus.left), 9000);
   else if (r.ended) say(t('hVerse', need(G)), 5000);
   else if (G.chorus) say(t('hChorus', multNow(G), G.mode === 'rush' ? 0 : G.chorus.left), 9000);
@@ -134,6 +135,11 @@ function after(r, before) {
   else if (G.verse < 2) say((G.snaps === 1 ? t('hLoop', r.shape) + ' ' : '') + t('hNeed', need(G) - shapesOf(G.songs[0]).length, t('shape')[lacks(G)]), 6000);
   else if (r.perfect) say(t('hPerfect'), 3000);
   if (G.over) finish(); else ui();
+}
+function startFinale() {
+  if (!finale(G) || G.told || G.over) return;
+  G.told = true; rise(); say(t('hFinale') + ' ' + t('hTurn', t('p')[G.turn]), 5000);
+  fx.push({ t: performance.now() + 250, d: 1300, text: t('fxFinale'), x: 50, y: 50, s: 14 });
 }
 // The song swells into its chorus.
 function rise() { for (let i = 0; i < 8; i++) audio.pluck(audio.pitch(i, 1), i * .05, .13, .4); audio.hat(.4, .2, .2); buzz([20, 40, 60]); }
@@ -204,7 +210,7 @@ function goals() {
   const list = view === 'over' || won.length && G && G.over && view !== 'menu' ? aims : open(S.goals), fresh = view === 'menu' ? [] : unlocked(S.goals).slice(last ? last.had : 9);
   $('goals').hidden = view === 'menu' ? !S.runs : !!G && G.mode === 'duel';
   $('goals').innerHTML = list.map(q => {
-    const hit = S.goals.includes(q.id), p = view !== 'menu' && !hit && q.n > 1 && q.n <= 120 ? ` <em>${progress(q, G)}/${q.n}</em>` : '';
+    const hit = S.goals.includes(q.id), p = view !== 'menu' && !hit && ['chorus', 'perfect', 'inChorus', 'calmSnaps', 'dailyPerfect', 'rushTime'].includes(q.what) && q.n > 1 ? ` <em>${progress(q, G)}/${q.n}</em>` : '';
     return `<li class="${hit ? 'hit' : ''}"><i aria-hidden="true">${hit ? '★' : '☆'}</i><span>${hit ? `<span class="hide">${t('goalHit')} </span>` : ''}${t('goal')[q.what](q.n, fmt)}${p}</span></li>`;
   }).join('') + (fresh.length ? `<li class="hit"><i aria-hidden="true">+</i><span>${t('newBand', t('kind')[fresh[fresh.length - 1]])}</span></li>` : '') + (list.length ? '' : `<li>${t('goalsAll', GOALS.length)}</li>`);
 }
@@ -265,6 +271,7 @@ function hint(c) {
   if (g.mode === 'duel') {
     if (c.ok && !taught && top > 1) return t('hTogether', top);
     if (c.ok && g.snaps < 2) return t('hOk');
+    if (finale(g)) return t('hFinale') + ' ' + t('hTurn', t('p')[g.turn]);
     if (g.snaps < 4) return t('hDuel');
     if (g.snaps < 9) return t('hSteal');
     return t('hTurn', t('p')[g.turn]);
@@ -300,7 +307,7 @@ function ui() {
       $('c' + w).classList.toggle('now', w === G.turn); $('s' + w).classList.toggle('now', w === G.turn);
     });
   }
-  const pts = c.ok ? PAY[cap9(c.n)] * mult * 2 ** c.h.filter(p => p.pearl).length : 0;
+  const pts = c.ok ? PAY[cap9(c.n)] * mult * 2 ** c.h.filter(p => p.pearl).length * (finale(G) ? 2 : 1) : 0;
   const fresh = c.ok && !duel && !G.chorus && !G.songs[0][cap9(c.n)];
   text('snap', c.ok ? t('snapFor', fmt(pts)) + (mult > 1 ? ` (×${mult})` : '') + (fresh ? t('snapNew') : '') : t('snap'));
   $('snap').classList.toggle('hot', c.ok && mult > 1);
@@ -317,7 +324,7 @@ function spin(songs, phase) {
     if (!l) { if (s.was) { s.svg.style.transform = ''; s.was = 0; } return; }
     s.was = 1;
     const beat = phase * s.n % 1, pop = quiet ? 0 : Math.max(0, 1 - beat * 3) * .18;
-    s.svg.style.transform = `rotate(${(phase * 360).toFixed(1)}deg) scale(${(1 + pop).toFixed(3)})`;
+    s.svg.style.transform = `rotate(${quiet ? 0 : (phase * 360).toFixed(1)}deg) scale(${(1 + pop).toFixed(3)})`;
   }));
   const names = w => `${t(G && G.mode === 'duel' ? 'songOf' : 'songLabel', t('p')[w])}: ${shapesOf(songs[w]).map(n => t('shape')[n]).join(', ') || '–'}`;
   [0, 1].forEach(w => { const v = names(w); if ($('s' + w).getAttribute('aria-label') !== v) $('s' + w).setAttribute('aria-label', v); });
@@ -383,7 +390,7 @@ all('.snd').forEach(b => { b.onclick = () => { S.mute = !S.mute; save(); audio.s
 $('lang').onclick = () => { lang = lang === 'de' ? 'en' : 'de'; S.lang = lang; save(); words(); };
 $('copy').onclick = async () => {
   const d = String(G.day), day = `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6)}`, duel = G.mode === 'duel';
-  const out = `${t('shareTitle', t(G.mode) + (G.mode === 'daily' ? ' ' + day : ''), duel ? t('duelScore', fmt(G.scores[0]), fmt(G.scores[1])) : fmt(G.scores[0]))}\n${t('shareSong', G.log.slice(-40).map(e => e.n + (e.mult > 1 ? '×' + e.mult : '')).join(' '))}\n${location.origin + location.pathname}`;
+  const out = `${t('shareTitle', t(G.mode) + (G.mode === 'daily' ? ' ' + day : ''), duel ? t('duelScore', fmt(G.scores[0]), fmt(G.scores[1])) : fmt(G.scores[0]))}\n${t('shareSong', G.log.slice(-40).map((e, i, l) => (e.chorus && !(i && l[i - 1].chorus) ? '(' : '') + e.n + (e.mult > 1 ? '×' + e.mult : '') + (e.chorus && !(l[i + 1] && l[i + 1].chorus) ? ')' : '')).join(' '))}\n${location.origin + location.pathname}`;
   try { await navigator.clipboard.writeText(out); text('copy', t('copied')); } catch (e) { text('copy', t('copyFail')); }
 };
 document.addEventListener('visibilitychange', () => { if (document.hidden) audio.sleep(); else { clock = 0; if (view !== 'menu') audio.wake(); } });
@@ -423,6 +430,7 @@ function loop(now) {
           if (e.timeout) after(e.timeout, before);
           else audio.pluck(82, 0, .2, .4, .7);
           if (!g.over) say(t('hTimeout', t('p')[e.who]) + ' ' + t(g.turn === e.who ? 'hTurnAgain' : 'hTurn', t('p')[g.turn]), 3500);
+          if (!g.over && view === 'play') startFinale();
         }
       }
       if (g.stand > 0 && Math.ceil(g.stand) < stand || view === 'play' && g.mode === 'duel' && g.live && g.clock < 4 && Math.ceil(g.clock) < tick) audio.pluck(262, 0, .12, .12);

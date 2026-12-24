@@ -136,6 +136,13 @@ test('a duel gives both players eight turns and keeps the board the same size', 
   assert.deepEqual([0, 1, 2, 3, 4, 5].map(k => T.turnOf({ first: 0 }, k)), [0, 1, 1, 0, 0, 1]);
 });
 
+test('the last two turns of each player count double', () => {
+  const g = T.newGame('duel', 9), pay = [];
+  while (!g.over) { const who = g.turn; g.phase = .45; g.songs = [{}, {}]; select(g, 3); pay.push([who, T.snap(g).pts / (g.log.at(-1).pearls + 1)]); }
+  assert.deepEqual(pay.slice(-5).map(p => p[1]), [10, 20, 20, 20, 20]);
+  assert.equal(pay.slice(-4).filter(p => p[0] === 0).length, 2);
+});
+
 test('running out of time passes the turn, or snaps a finished band without a bonus', () => {
   const g = T.newGame('duel', 4), run = () => { for (let i = 0; i < 2000; i++) { const e = T.step(g).find(x => 'timeout' in x); if (e) return e; } };
   for (let i = 0; i < 1200; i++) T.step(g);

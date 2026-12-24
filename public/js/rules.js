@@ -12,7 +12,7 @@ export const KINDS = ['classic', 'soft', 'pearl', 'beat']; // bands to play with
 export const EARLY = .12, LATE = .15;  // seconds around a moment that still count
 const GRID = 2520;                     // divisible by 3..9, so beats compare exactly
 export const HOLD = .4;                // seconds of rest per multiplier step after a band on a moment
-const QUEUE = 9, SPARSE = 10, ROLL_WARN = 1.6, ROLL_GAP = .28;
+const QUEUE = 9, SPARSE = 10, ROLL_WARN = 1.6, ROLL_GAP = .28, THIN = 13;
 
 export const cap9 = n => Math.min(9, n);
 const cross = (a, b, c) => (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
@@ -153,7 +153,7 @@ export const arrivals = g => g.mode === 'daily' ? 5 : g.snaps < 5 ? 3 : g.snaps 
 export const interval = g => Math.max(.07, 1.08 * Math.pow(.5, g.t / 50));
 const standTime = g => Math.max(1, 9 - 1.6 * g.stands);
 function refill(g) {
-  const n = g.mode === 'rush' ? Math.max(3, g.roll) : g.mode === 'duel' ? QUEUE : arrivals(g);
+  const n = g.mode === 'rush' ? Math.max(3, g.roll) : g.mode === 'duel' ? QUEUE : Math.max(arrivals(g), THIN - g.pins.length); // big bands need a full board
   while (g.next.length < n) g.next.push(spot(g));
 }
 
@@ -177,6 +177,8 @@ export function toggle(g, id) {
 }
 // A, B B, A A, B B ... A: two in a row cancels the edge of going first.
 export const turnOf = (g, k) => (g.first + (k + 1 >> 1)) % 2;
+// The last two turns of each player count double, so a duel stays open to the end.
+export const finale = g => g.mode === 'duel' && g.turns >= 2 * DUEL_TURNS - 4;
 function endTurn(g) {
   g.sel = []; g.turns++; g.clock = DUEL_CLOCK;
   if (g.turns >= 2 * DUEL_TURNS) g.over = 'done'; else g.turn = turnOf(g, g.turns);
@@ -195,7 +197,7 @@ export function snap(g, forced = false) {
   if (g.over || !c.ok) return null;
   const who = g.turn, duel = g.mode === 'duel', n = c.n, shape = cap9(n), most = bestBand(g.pins).length;
   const mult = forced ? 1 : multNow(g), pearls = c.h.filter(p => p.pearl).length;
-  const pts = PAY[shape] * mult * 2 ** pearls, sel = g.sel;
+  const pts = PAY[shape] * mult * 2 ** pearls * (finale(g) ? 2 : 1), sel = g.sel;
   const entry = { n: shape, who, notes: melody(c.h).slice(0, 9), pts, mult, pearls, perfect: n >= most && n > 3 };
   if (c.h.some(p => p.joker)) entry.joker = true;
   if (g.chorus) entry.chorus = ++g.chorusSnaps;

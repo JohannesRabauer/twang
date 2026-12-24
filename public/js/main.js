@@ -165,7 +165,7 @@ function result() {
     text('final', fmt(a));
     text('best', a > last.old ? last.old ? t('newBest', fmt(last.old)) : t('firstBest') : t('offBest', fmt(last.old), fmt(last.old - a)));
     const why = G.over === 'done' ? t('whyDaily', G.perfect, DAILY) : last.n > 2 ? t('whyFull', last.n) : t('whyFullNone');
-    text('why', why + ' ' + t('songStat', G.together, G.snaps, best));
+    text('why', why + ' ' + (G.together ? t('songStat', G.together, G.snaps, best) : t('songNone')));
   } else {
     text('final', a === b ? t('draw') : t('win', t('p')[a > b ? 0 : 1]));
     text('best', t('duelScore', fmt(a), fmt(b)));

@@ -68,3 +68,7 @@ Spann ein Gummiband um Nadeln, ohne eine einzufangen, und lass es schnalzen. Jed
 **Steuerung.** Tippen oder ziehen, ins Band tippen zum Schnalzen, Rechtsklick lässt los. Tastatur: Pfeile oder WASD bewegen, Leertaste oder Q wählt, Enter oder E schnalzt, Esc lässt los, P macht Pause.
 
 **Starten und testen.** `npm start` öffnet den Server auf http://localhost:4171/twang/, `npm test` prüft Regeln, Übersetzungen und Balance.
+
+## Licence / Lizenz
+
+[MIT](LICENSE) © 2026 Johannes Rabauer

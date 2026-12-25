@@ -4,6 +4,14 @@ Stretch a rubber band around pins with none caught inside, then snap it. Every b
 
 Play: https://johannesrabauer.github.io/twang/ (German and English, phone and desktop, sound optional)
 
+![A chorus in Twang: the collected shapes spin behind a stretched rubber band](docs/screenshots/play.webp)
+
+<p align="center">
+  <img src="docs/screenshots/menu.webp" height="200" alt="Start screen">
+  <img src="docs/screenshots/two-players.webp" height="200" alt="Two players on one device">
+  <img src="docs/screenshots/phone.webp" height="200" alt="On a phone, in German">
+</p>
+
 ## How to play
 
 - **Band.** Pick three or more pins. Every picked pin must be a corner, and no other pin may be inside. More corners pay far more: 10, 40, 120, 400, 1,200, 3,600, 9,000.

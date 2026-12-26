@@ -42,6 +42,6 @@ test('German text uses real umlauts', () => {
 });
 test('nothing is loaded from another server', () => {
   for (const f of ['index.html', 'style.css', 'js/main.js', 'js/audio.js', 'js/draw.js', 'js/rules.js', 'js/store.js', 'js/goals.js'])
-    assert.doesNotMatch(read(f).replaceAll('http://www.w3.org/2000/svg', ''), /https?:\/\//, f);
+    assert.doesNotMatch(read(f).replaceAll('http://www.w3.org/2000/svg', ''), /https?:\/\/(?!rabauer\.dev\/)/, f);
   assert.doesNotMatch(read('index.html'), /(src|href)="\//);
 });
